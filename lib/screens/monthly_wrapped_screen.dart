@@ -20,7 +20,7 @@ class _WrappedData {
   final int jumlah;
   final List<MapEntry<String, int>> perKategori;
   final Transaksi terbesar;
-  final List<int> perHari; 
+  final List<int> perHari;
   final int hariBoros;
   final int? totalSebelumnya;
 
@@ -39,7 +39,7 @@ class _WrappedData {
     final data = Ringkasan.pada(semua, bulan);
     if (data.isEmpty) return null;
     final perKategori = Ringkasan.totalPerKategori(data);
-    if (perKategori.isEmpty) return null; 
+    if (perKategori.isEmpty) return null;
 
     final perHari = List<int>.filled(7, 0);
     for (final t in data) {
@@ -602,9 +602,8 @@ class _WrappedPlayerState extends State<_WrappedPlayer> with SingleTickerProvide
     super.initState();
     _progress = AnimationController(vsync: this, duration: const Duration(seconds: 6))
       ..addStatusListener((status) {
-        // Hapus pengecekan kondisi agar _lanjut() dipanggil di semua slide
-        if (status == AnimationStatus.completed) {
-          _lanjut(); 
+        if (status == AnimationStatus.completed && _index < _jumlah - 1) {
+          _lanjut();
         }
       })
       ..forward();
@@ -735,7 +734,6 @@ class _Frame extends StatelessWidget {
           Positioned.fill(
             child: Padding(
               padding: EdgeInsets.fromLTRB(28, atas + 64, 28, bawah + 32),
-              // Konten mengecil otomatis jika layar pendek (landscape), tanpa overflow.
               child: LayoutBuilder(
                 builder: (context, c) => FittedBox(
                   fit: BoxFit.scaleDown,

@@ -38,6 +38,20 @@ class _KategoriListScreenState extends State<KategoriListScreen> {
 
   Future<void> _hapus(Kategori k) async {
     final provider = context.read<KategoriProvider>();
+
+    // Pemeriksaan "dipakai atau tidak" bergantung pada data resi. Kalau resi belum
+    // termuat (loading/gagal), hitungannya selalu 0 dan kategori yang masih dipakai
+    // bisa ikut terhapus, jadi penghapusan ditahan dulu.
+    if (context.read<TransaksiProvider>().status != LoadStatus.success) {
+      await tampilkanInfo(
+        context,
+        judul: 'Data resi belum siap',
+        pesan: 'Kategori baru bisa dihapus setelah data resi selesai dimuat, supaya kategori '
+            'yang masih dipakai tidak terhapus. Coba lagi sebentar.',
+      );
+      return;
+    }
+
     final dipakai = _jumlahPakai(k.id);
 
     if (dipakai > 0) {

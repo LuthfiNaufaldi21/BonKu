@@ -39,8 +39,6 @@ class NotifikasiScreen extends StatefulWidget {
 }
 
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
-  final Set<String> _dibaca = {};
-
   List<_Notif> _susun(
     BuildContext context,
     PreferensiProvider pref,
@@ -139,10 +137,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
               judul: 'Belum ada notifikasi',
               pesan: 'Aktifkan pengingat di Pengaturan atau catat pengeluaran pertamamu.',
             )
-          : _buildList(cs, daftar);
+          : _buildList(cs, pref, daftar);
     }
 
-    final adaBelumDibaca = daftar.any((n) => !_dibaca.contains(n.id));
+    final adaBelumDibaca = daftar.any((n) => !pref.sudahDibaca(n.id));
 
     return Scaffold(
       backgroundColor: cs.surface,
@@ -158,7 +156,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
         actions: [
           TextButton(
             onPressed: adaBelumDibaca
-                ? () => setState(() => _dibaca.addAll(daftar.map((n) => n.id)))
+                ? () => pref.tandaiDibaca(daftar.map((n) => n.id))
                 : null,
             child: const Text('Tandai Dibaca', style: TextStyle(fontSize: 12)),
           ),
@@ -168,13 +166,13 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     );
   }
 
-  Widget _buildList(ColorScheme cs, List<_Notif> daftar) {
+  Widget _buildList(ColorScheme cs, PreferensiProvider pref, List<_Notif> daftar) {
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       itemCount: daftar.length,
       itemBuilder: (context, index) {
         final n = daftar[index];
-        final belumDibaca = !_dibaca.contains(n.id);
+        final belumDibaca = !pref.sudahDibaca(n.id);
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 12),
@@ -193,7 +191,7 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () {
-                setState(() => _dibaca.add(n.id));
+                pref.tandaiDibaca([n.id]);
                 n.aksi?.call();
               },
               child: Padding(

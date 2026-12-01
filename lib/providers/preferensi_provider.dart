@@ -52,6 +52,9 @@ class PreferensiProvider extends ChangeNotifier {
   FrekuensiPengingat _frekuensi = FrekuensiPengingat.harian;
   TimeOfDay _jam = const TimeOfDay(hour: 20, minute: 0);
 
+  final Set<String> _notifDibaca = {};
+  static const _batasNotifDibaca = 200;
+
   String get nama => _nama;
   String get email => _email;
   String get telepon => _telepon;
@@ -68,6 +71,19 @@ class PreferensiProvider extends ChangeNotifier {
   bool get pengingatAktif => _pengingatAktif;
   FrekuensiPengingat get frekuensi => _frekuensi;
   TimeOfDay get jam => _jam;
+
+  bool sudahDibaca(String idNotif) => _notifDibaca.contains(idNotif);
+
+  void tandaiDibaca(Iterable<String> idNotif) {
+    final sebelum = _notifDibaca.length;
+    _notifDibaca.addAll(idNotif);
+    if (_notifDibaca.length == sebelum) return;
+    while (_notifDibaca.length > _batasNotifDibaca) {
+      _notifDibaca.remove(_notifDibaca.first);
+    }
+    notifyListeners();
+    _simpanLokal((sp, uid) => sp.setStringList(_k(uid, 'notif_dibaca'), _notifDibaca.toList()));
+  }
 
   String get jamTeks =>
       '${_jam.hour.toString().padLeft(2, '0')}:${_jam.minute.toString().padLeft(2, '0')}';
@@ -103,6 +119,7 @@ class PreferensiProvider extends ChangeNotifier {
     _pengingatAktif = true;
     _frekuensi = FrekuensiPengingat.harian;
     _jam = const TimeOfDay(hour: 20, minute: 0);
+    _notifDibaca.clear();
   }
 
   String _k(String uid, String nama) => 'pref_${uid}_$nama';
@@ -119,7 +136,7 @@ class PreferensiProvider extends ChangeNotifier {
 
     await Future.wait([
       _muatProfilFirestore(p.uid),
-      _muatPengingatLokal(p.uid),
+      _muatPreferensiLokal(p.uid),
     ]);
   }
 
@@ -135,7 +152,7 @@ class PreferensiProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  Future<void> _muatPengingatLokal(String uidSaatMuat) async {
+  Future<void> _muatPreferensiLokal(String uidSaatMuat) async {
     try {
       final sp = await SharedPreferences.getInstance();
       if (_uid != uidSaatMuat) return;
@@ -144,6 +161,9 @@ class PreferensiProvider extends ChangeNotifier {
       _frekuensi = FrekuensiPengingat.values[idx.clamp(0, FrekuensiPengingat.values.length - 1)];
       final menit = (sp.getInt(_k(uidSaatMuat, 'jam')) ?? 20 * 60).clamp(0, 24 * 60 - 1);
       _jam = TimeOfDay(hour: menit ~/ 60, minute: menit % 60);
+      _notifDibaca
+        ..clear()
+        ..addAll(sp.getStringList(_k(uidSaatMuat, 'notif_dibaca')) ?? const <String>[]);
       notifyListeners();
     } catch (_) {}
   }
