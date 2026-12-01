@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../providers/preferensi_provider.dart';
 import 'main_nav_screen.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -33,7 +31,6 @@ class _AuthScreenState extends State<AuthScreen> {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     if (auth.sedangProses) return;
-    final pref = context.read<PreferensiProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
@@ -55,8 +52,6 @@ class _AuthScreenState extends State<AuthScreen> {
       return;
     }
 
-    final p = auth.pengguna;
-    pref.masuk(email: p?.email ?? _emailController.text, nama: p?.nama);
     if (!mounted) return;
     navigator.pushReplacement(
       MaterialPageRoute(builder: (context) => const MainNavScreen()),
@@ -109,7 +104,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-                    
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 300),
                       child: Text(
@@ -137,7 +131,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-
                     Container(
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
@@ -152,8 +145,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-
-                    // Seluruh form dibungkus di sini agar meluncur mulus bersamaan
                     AnimatedSize(
                       duration: const Duration(milliseconds: 400),
                       curve: Curves.fastOutSlowIn,
@@ -208,7 +199,6 @@ class _AuthScreenState extends State<AuthScreen> {
                         ],
                       ),
                     ),
-                    
                     AnimatedSize(
                       duration: const Duration(milliseconds: 400),
                       curve: Curves.fastOutSlowIn,
@@ -230,7 +220,6 @@ class _AuthScreenState extends State<AuthScreen> {
                             )
                           : const SizedBox(height: 24),
                     ),
-                    
                     Container(
                       height: 56,
                       decoration: BoxDecoration(
@@ -278,6 +267,7 @@ class _AuthScreenState extends State<AuthScreen> {
       ),
     );
   }
+
   Widget _buildToggleTab(String text, bool isSelected, ColorScheme colors) {
     return GestureDetector(
       onTap: () => _toggleMode(text == 'Daftar'),

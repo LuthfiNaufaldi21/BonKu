@@ -1,6 +1,9 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/pengguna.dart';
 import '../repositories/firestore_profil_repository.dart';
 import '../repositories/profil_repository.dart';
 
@@ -13,7 +16,6 @@ class PreferensiProvider extends ChangeNotifier {
 
   ProfilRepository? _profilRepo;
 
-  /// Dibuat saat pertama dipakai, supaya tidak menyentuh Firebase sebelum perlu.
   ProfilRepository get _repo => _profilRepo ??= FirestoreProfilRepository();
 
   static const _kModeDemo = 'mode_demo';
@@ -26,9 +28,7 @@ class PreferensiProvider extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       _modeDemo = prefs.getBool(_kModeDemo) ?? false;
       notifyListeners();
-    } catch (_) {
-      // Gagal membaca: biarkan Mode Demo nonaktif.
-    }
+    } catch (_) {}
   }
 
   Future<void> setModeDemo(bool aktif) async {
@@ -41,13 +41,11 @@ class PreferensiProvider extends ChangeNotifier {
     } catch (_) {}
   }
 
-  String _nama = 'Lutpi D Naupaldi';
-  String _email = 'lutpi@email.com';
-  static const _teleponAwal = '081234567890';
-  static const _bioAwal = 'Pencatat Keuangan Handal';
-
-  String _telepon = _teleponAwal;
-  String _bio = _bioAwal;
+  String? _uid;
+  String _nama = '';
+  String _email = '';
+  String _telepon = '';
+  String _bio = '';
   Uint8List? _fotoBytes;
 
   bool _pengingatAktif = true;
@@ -60,6 +58,13 @@ class PreferensiProvider extends ChangeNotifier {
   String get bio => _bio;
   Uint8List? get fotoBytes => _fotoBytes;
 
+  String get namaTampil {
+    final n = _nama.trim();
+    if (n.isNotEmpty) return n;
+    final dariEmail = _email.split('@').first.trim();
+    return dariEmail.isEmpty ? 'Pengguna' : dariEmail;
+  }
+
   bool get pengingatAktif => _pengingatAktif;
   FrekuensiPengingat get frekuensi => _frekuensi;
   TimeOfDay get jam => _jam;
@@ -71,48 +76,103 @@ class PreferensiProvider extends ChangeNotifier {
       ? 'Setiap hari pukul $jamTeks'
       : 'Setiap akhir bulan pukul $jamTeks';
 
-  void masuk({required String email, String? nama}) {
-    _email = email.trim();
-    if (nama != null && nama.trim().isNotEmpty) _nama = nama.trim();
-    // Profil akun sebelumnya tidak boleh terbawa ke akun yang baru masuk.
-    _telepon = _teleponAwal;
-    _bio = _bioAwal;
-    _fotoBytes = null;
-    notifyListeners();
-    _muatProfil();
+  void sinkronkanPengguna(Pengguna? p) {
+    final uid = p?.uid;
+    if (uid == _uid) {
+      if (p == null) return;
+      final namaBaru = p.nama.trim();
+      if ((namaBaru.isNotEmpty && namaBaru != _nama) || p.email != _email) {
+        Future.microtask(() {
+          if (namaBaru.isNotEmpty) _nama = namaBaru;
+          _email = p.email;
+          notifyListeners();
+        });
+      }
+      return;
+    }
+    _uid = uid;
+    Future.microtask(() => _gantiPengguna(p));
   }
 
-  /// Mengambil profil (termasuk foto) dari database setelah masuk.
-  Future<void> _muatProfil() async {
-    final emailSaatMuat = _email;
+  void _setDefault() {
+    _nama = '';
+    _email = '';
+    _telepon = '';
+    _bio = '';
+    _fotoBytes = null;
+    _pengingatAktif = true;
+    _frekuensi = FrekuensiPengingat.harian;
+    _jam = const TimeOfDay(hour: 20, minute: 0);
+  }
+
+  String _k(String uid, String nama) => 'pref_${uid}_$nama';
+
+  Future<void> _gantiPengguna(Pengguna? p) async {
+    _setDefault();
+    if (p == null) {
+      notifyListeners();
+      return;
+    }
+    _nama = p.nama.trim();
+    _email = p.email;
+    notifyListeners();
+
+    await Future.wait([
+      _muatProfilFirestore(p.uid),
+      _muatPengingatLokal(p.uid),
+    ]);
+  }
+
+  Future<void> _muatProfilFirestore(String uidSaatMuat) async {
     try {
       final data = await _repo.muat();
-      if (data == null || _email != emailSaatMuat) return; // belum ada, atau akun sudah berganti
+      if (data == null || _uid != uidSaatMuat) return;
       if (data.nama.isNotEmpty) _nama = data.nama;
       _telepon = data.telepon;
       _bio = data.bio;
       _fotoBytes = data.foto;
       notifyListeners();
-    } catch (_) {
-      // Offline atau belum ada profil: tetap memakai nilai yang ada di perangkat.
-    }
+    } catch (_) {}
+  }
+
+  Future<void> _muatPengingatLokal(String uidSaatMuat) async {
+    try {
+      final sp = await SharedPreferences.getInstance();
+      if (_uid != uidSaatMuat) return;
+      _pengingatAktif = sp.getBool(_k(uidSaatMuat, 'pengingat')) ?? true;
+      final idx = sp.getInt(_k(uidSaatMuat, 'frekuensi')) ?? 0;
+      _frekuensi = FrekuensiPengingat.values[idx.clamp(0, FrekuensiPengingat.values.length - 1)];
+      final menit = (sp.getInt(_k(uidSaatMuat, 'jam')) ?? 20 * 60).clamp(0, 24 * 60 - 1);
+      _jam = TimeOfDay(hour: menit ~/ 60, minute: menit % 60);
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> _simpanLokal(Future<void> Function(SharedPreferences sp, String uid) aksi) async {
+    final uid = _uid;
+    if (uid == null) return;
+    try {
+      await aksi(await SharedPreferences.getInstance(), uid);
+    } catch (_) {}
   }
 
   Future<String?> ubahProfil({
     required String nama,
-    required String email,
+    String? email,
     required String telepon,
     required String bio,
     Uint8List? fotoBytes,
   }) async {
     _nama = nama.trim();
-    _email = email.trim();
+    if (email != null && email.trim().isNotEmpty) _email = email.trim();
     _telepon = telepon.trim();
     _bio = bio.trim();
     if (fotoBytes != null) _fotoBytes = fotoBytes;
     notifyListeners();
     try {
-      await _repo.simpan(ProfilData(nama: _nama, telepon: _telepon, bio: _bio, foto: _fotoBytes));
+      await _repo.simpan(
+        ProfilData(nama: _nama, telepon: _telepon, bio: _bio, foto: _fotoBytes),
+      );
       return null;
     } catch (e) {
       return e.toString().replaceFirst('Exception: ', '');
@@ -123,11 +183,16 @@ class PreferensiProvider extends ChangeNotifier {
     if (aktif == _pengingatAktif) return;
     _pengingatAktif = aktif;
     notifyListeners();
+    _simpanLokal((sp, uid) => sp.setBool(_k(uid, 'pengingat'), aktif));
   }
 
   void setJadwal(FrekuensiPengingat frekuensi, TimeOfDay jam) {
     _frekuensi = frekuensi;
     _jam = jam;
     notifyListeners();
+    _simpanLokal((sp, uid) async {
+      await sp.setInt(_k(uid, 'frekuensi'), frekuensi.index);
+      await sp.setInt(_k(uid, 'jam'), jam.hour * 60 + jam.minute);
+    });
   }
 }

@@ -23,7 +23,7 @@ import 'services/share_intake.dart';
 const _appCheckDebugPaksa = bool.fromEnvironment('APP_CHECK_DEBUG');
 
 Future<void> _aktifkanAppCheck() async {
-  const pakaiDebug = _appCheckDebugPaksa;
+  final pakaiDebug = kDebugMode || _appCheckDebugPaksa;
   try {
     await FirebaseAppCheck.instance.activate(
       providerAndroid: pakaiDebug
@@ -61,7 +61,13 @@ Future<void> main() async {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider(FirebaseAuthRepository())),
-        ChangeNotifierProvider(create: (_) => PreferensiProvider()),
+        ChangeNotifierProxyProvider<AuthProvider, PreferensiProvider>(
+          create: (_) => PreferensiProvider(),
+          update: (_, auth, provider) {
+            provider!.sinkronkanPengguna(auth.pengguna);
+            return provider;
+          },
+        ),
         ChangeNotifierProvider(
           create: (_) => ScanProvider(
             asli: GeminiReceiptScanner(),

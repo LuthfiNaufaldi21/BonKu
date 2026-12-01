@@ -26,6 +26,9 @@ class _KategoriFormScreenState extends State<KategoriFormScreen> {
   late final TextEditingController _namaC;
   late int _warna;
 
+  /// Dibuat sekali agar percobaan simpan ulang tidak menggandakan kategori.
+  late final String _idBaru = IdGenerator.next('kat');
+
   bool get _edit => widget.kategori != null;
 
   bool get _berubah =>
@@ -54,7 +57,7 @@ class _KategoriFormScreenState extends State<KategoriFormScreen> {
     final navigator = Navigator.of(context);
 
     final data = Kategori(
-      id: widget.kategori?.id ?? IdGenerator.next('kat'),
+      id: widget.kategori?.id ?? _idBaru,
       nama: _namaC.text.trim(),
       warna: _warna,
     );

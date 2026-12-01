@@ -1,8 +1,11 @@
 import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
+
+import '../providers/auth_provider.dart';
 import '../providers/preferensi_provider.dart';
 import '../repositories/profil_repository.dart';
 import '../services/izin_perangkat.dart';
@@ -28,11 +31,11 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
   bool get _berubah {
     final p = context.read<PreferensiProvider>();
     return _namaC.text.trim() != p.nama ||
-        _emailC.text.trim() != p.email ||
         _teleponC.text.trim() != p.telepon ||
         _bioC.text.trim() != p.bio ||
         !identical(_foto, p.fotoBytes);
   }
+
   final ImagePicker _picker = ImagePicker();
 
   @override
@@ -57,8 +60,6 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
 
   ImageProvider? _gambarFoto() => _foto == null ? null : MemoryImage(_foto!);
 
-  /// Mengambil foto dan memperkecilnya (maks. 400 px, JPEG) agar muat disimpan
-  /// di database tanpa membebani koneksi.
   Future<void> _ambilFoto(ImageSource sumber) async {
     final messenger = ScaffoldMessenger.of(context);
     final izin = sumber == ImageSource.camera
@@ -68,7 +69,11 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
     if (izin != HasilIzin.diberikan) {
       messenger.showSnackBar(
         SnackBar(
-          content: const Text('Izin kamera diperlukan untuk mengambil foto.'),
+          content: Text(
+            sumber == ImageSource.camera
+                ? 'Izin kamera diperlukan untuk mengambil foto.'
+                : 'Izin galeri diperlukan untuk memilih foto.',
+          ),
           action: izin == HasilIzin.ditolakPermanen
               ? const SnackBarAction(label: 'Pengaturan', onPressed: openAppSettings)
               : null,
@@ -144,13 +149,26 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
   Future<void> _simpan() async {
     if (!(_formKey.currentState?.validate() ?? false) || _menyimpan) return;
     final provider = context.read<PreferensiProvider>();
+    final auth = context.read<AuthProvider>();
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    final namaBaru = _namaC.text.trim();
 
     setState(() => _menyimpan = true);
+    if (namaBaru != provider.nama) {
+      final ok = await auth.ubahNama(namaBaru);
+      if (!ok) {
+        if (!mounted) return;
+        setState(() => _menyimpan = false);
+        messenger.showSnackBar(
+          SnackBar(content: Text(auth.errorMessage ?? 'Gagal menyimpan nama. Coba lagi.')),
+        );
+        return;
+      }
+    }
+
     final kesalahan = await provider.ubahProfil(
-      nama: _namaC.text,
-      email: _emailC.text,
+      nama: namaBaru,
       telepon: _teleponC.text,
       bio: _bioC.text,
       fotoBytes: _foto,
@@ -175,7 +193,10 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
       filled: true,
       fillColor: cs.surfaceContainerHighest.withValues(alpha: 0.3),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: cs.primary, width: 1.5)),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: BorderSide(color: cs.primary, width: 1.5),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
     );
   }
@@ -183,7 +204,7 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false, // keputusan keluar diambil di _saatKembali, saat tombol ditekan
+      canPop: false,
       onPopInvokedWithResult: _saatKembali,
       child: _bangun(context),
     );
@@ -191,8 +212,8 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
 
   Future<void> _saatKembali(bool didPop, Object? hasil) async {
     if (didPop) return;
-    if (!(_berubah)) {
-      Navigator.of(context).pop(); // tidak ada yang perlu dibuang
+    if (!_berubah) {
+      Navigator.of(context).pop();
       return;
     }
     final ya = await konfirmasiBuangPerubahan(context);
@@ -251,23 +272,24 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _emailC,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.next,
-              decoration: _dekor('Email', Icons.email_outlined),
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty) return 'Email wajib diisi';
-                if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(s)) return 'Masukkan email yang valid';
-                return null;
-              },
+              readOnly: true,
+              enabled: false,
+              decoration: _dekor('Email', Icons.email_outlined).copyWith(
+                helperText: 'Email adalah identitas masuk akunmu dan tidak bisa diubah di sini',
+              ),
             ),
             const SizedBox(height: 16),
             TextFormField(
               controller: _teleponC,
               keyboardType: TextInputType.phone,
               textInputAction: TextInputAction.next,
-              decoration: _dekor('Nomor Telepon', Icons.phone_outlined),
-              validator: (v) => _wajib(v, 'Nomor telepon', min: 10, maks: 15),
+              decoration: _dekor('Nomor Telepon (opsional)', Icons.phone_outlined),
+              validator: (v) {
+                final s = v?.trim() ?? '';
+                if (s.isEmpty) return null;
+                if (!RegExp(r'^\+?[0-9]{10,15}$').hasMatch(s)) return 'Nomor telepon 10-15 digit';
+                return null;
+              },
             ),
             const SizedBox(height: 16),
             TextFormField(
@@ -275,8 +297,8 @@ class _ProfilEditScreenState extends State<ProfilEditScreen> {
               maxLength: 60,
               textInputAction: TextInputAction.done,
               textCapitalization: TextCapitalization.sentences,
-              decoration: _dekor('Bio Singkat', Icons.info_outline_rounded),
-              validator: (v) => _wajib(v, 'Bio'),
+              decoration: _dekor('Bio Singkat (opsional)', Icons.info_outline_rounded),
+              validator: (v) => (v?.trim().length ?? 0) > 60 ? 'Bio maksimal 60 karakter' : null,
             ),
             const SizedBox(height: 32),
             SizedBox(

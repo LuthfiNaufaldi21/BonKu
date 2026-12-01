@@ -58,9 +58,9 @@ class PengaturanScreen extends StatelessWidget {
                     'Buka dari Beranda atau tab Statistik.',
               ),
               faq(
-                'Apakah data resi saya tersimpan?',
-                'Ya. Resi dan kategori tersimpan otomatis di akun BonKu-mu, jadi tidak hilang saat aplikasi ditutup. '
-                    'Masuk dengan akun yang sama untuk melihat datamu lagi.',
+                'Apakah data saya hilang jika ganti HP?',
+                'Tidak. Resi dan kategori tersimpan di akunmu (cloud). Masuk dengan akun yang sama '
+                    'di perangkat lain untuk melihat riwayatmu.',
               ),
             ],
           ),
@@ -131,6 +131,15 @@ class PengaturanScreen extends StatelessWidget {
   Future<void> _pulihkan(BuildContext context) async {
     final trx = context.read<TransaksiProvider>();
     final messenger = ScaffoldMessenger.of(context);
+    final ya = await konfirmasiHapus(
+      context,
+      judul: 'Ganti dengan data contoh?',
+      pesan: 'Semua resi milikmu saat ini (${trx.items.length} resi) akan dihapus dan diganti '
+          'dengan data contoh. Tindakan ini tidak bisa dibatalkan.',
+      labelHapus: 'Ganti Data',
+    );
+    if (!ya) return;
+
     final ok = await trx.pulihkan();
     messenger.showSnackBar(
       SnackBar(content: Text(ok ? 'Data awal dipulihkan.' : (trx.errorMessage ?? 'Gagal memulihkan.'))),
@@ -215,20 +224,28 @@ class PengaturanScreen extends StatelessWidget {
             theme,
             icon: Icons.security_rounded,
             title: 'Privasi & Keamanan',
-            subtitle: 'Cara data disimpan dan diproses',
+            subtitle: 'Bagaimana datamu disimpan',
             onTap: () => tampilkanInfo(
               context,
               judul: 'Privasi & Keamanan',
-              pesan: 'Resi dan kategori disimpan di akun BonKu-mu menggunakan Google Firebase (Cloud Firestore). '
-                  'Gambar struk hanya disimpan sebagai path, bukan file utuh. '
-                  'Saat scan, foto struk dikirim ke layanan Google Gemini untuk dibaca.',
+              pesan: 'Resi dan kategorimu disimpan di akunmu pada Cloud Firestore, dan aturan keamanan '
+                  'membatasi akses hanya untuk akunmu sendiri. Firestore juga menyimpan cache offline di '
+                  'perangkat tanpa enkripsi tambahan dari BonKu. '
+                  'Gambar struk tidak disimpan ke database; saat scan, foto dikirim sementara ke layanan Google Gemini untuk dibaca.',
             ),
           ),
           _buildSettingItem(
             theme,
             icon: Icons.cloud_done_rounded,
-            title: 'Penyimpanan Data',
-            subtitle: 'Tersimpan otomatis di akun BonKu-mu',
+            title: 'Cadangan Data',
+            subtitle: 'Tersimpan otomatis di akunmu',
+            onTap: () => tampilkanInfo(
+              context,
+              judul: 'Cadangan Data',
+              pesan: 'Setiap resi dan kategori otomatis tersimpan di akunmu (cloud), jadi tidak ada '
+                  'langkah pencadangan manual. Saat offline, perubahan dikirim ketika koneksi kembali. '
+                  'Ekspor ke file belum tersedia.',
+            ),
           ),
           if (pref.modeDemo) ...[
             const SizedBox(height: 24),
@@ -264,7 +281,7 @@ class PengaturanScreen extends StatelessWidget {
               theme,
               icon: Icons.delete_sweep_rounded,
               title: 'Kosongkan Semua Resi',
-              subtitle: 'Hapus semua resi di akun ini (uji tampilan kosong)',
+              subtitle: 'Untuk menguji tampilan data kosong',
               iconColor: colorScheme.error,
               onTap: trx.isSubmitting ? null : () => _kosongkan(context),
             ),
@@ -272,7 +289,7 @@ class PengaturanScreen extends StatelessWidget {
               theme,
               icon: Icons.restore_rounded,
               title: 'Pulihkan Data Awal',
-              subtitle: 'Kembalikan 24 resi contoh',
+              subtitle: 'Ganti semua resi dengan data contoh',
               onTap: trx.isSubmitting ? null : () => _pulihkan(context),
             ),
           ],
@@ -459,8 +476,6 @@ class _JadwalDialogState extends State<_JadwalDialog> {
   }
 }
 
-/// Teks versi di dasar layar. Diketuk 7 kali beruntun untuk membuka atau
-/// menutup Mode Demo (alat bantu presentasi), mirip Opsi Pengembang di Android.
 class _VersiAplikasi extends StatefulWidget {
   const _VersiAplikasi();
 
@@ -493,7 +508,13 @@ class _VersiAplikasiState extends State<_VersiAplikasi> {
       pref.setModeDemo(aktif);
       if (!aktif) _matikanSimulasi();
       messenger.showSnackBar(
-        SnackBar(content: Text(aktif ? 'Mode Demo diaktifkan.' : 'Mode Demo dinonaktifkan.')),
+        SnackBar(
+          content: Text(
+            aktif
+                ? 'Mode Demo diaktifkan. Hati-hati: sebagian aksinya menghapus data.'
+                : 'Mode Demo dinonaktifkan.',
+          ),
+        ),
       );
     } else if (_ketukan >= 4) {
       final sisa = _target - _ketukan;
@@ -507,8 +528,6 @@ class _VersiAplikasiState extends State<_VersiAplikasi> {
     }
   }
 
-  /// Saat Mode Demo ditutup, semua simulasi ikut dimatikan supaya aplikasi
-  /// tidak diam-diam memakai data contoh.
   void _matikanSimulasi() {
     final trx = context.read<TransaksiProvider>();
     final kategori = context.read<KategoriProvider>();

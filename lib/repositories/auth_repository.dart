@@ -26,6 +26,9 @@ abstract class AuthRepository {
     required String sandi,
   });
 
+  /// Mengubah nama tampilan akun di Firebase Authentication.
+  Future<void> ubahNama(String nama);
+
   Future<void> keluar();
 
   Future<void> kirimResetSandi(String email);

@@ -11,7 +11,12 @@ class FirebaseAuthRepository implements AuthRepository {
 
   Pengguna? _petakan(User? u) => u == null
       ? null
-      : Pengguna(uid: u.uid, email: u.email ?? '', nama: u.displayName ?? '');
+      : Pengguna(
+          uid: u.uid,
+          email: u.email ?? '',
+          nama: u.displayName ?? '',
+          dibuatPada: u.metadata.creationTime,
+        );
 
   @override
   Pengguna? get penggunaSaatIni => _petakan(_auth.currentUser);
@@ -46,6 +51,18 @@ class FirebaseAuthRepository implements AuthRepository {
       await cred.user!.updateDisplayName(nama.trim());
       await cred.user!.reload();
       return _petakan(_auth.currentUser)!;
+    } on FirebaseAuthException catch (e) {
+      throw AuthException(_pesan(e.code));
+    }
+  }
+
+  @override
+  Future<void> ubahNama(String nama) async {
+    final u = _auth.currentUser;
+    if (u == null) throw const AuthException('Sesi berakhir. Silakan masuk ulang.');
+    try {
+      await u.updateDisplayName(nama.trim());
+      await u.reload();
     } on FirebaseAuthException catch (e) {
       throw AuthException(_pesan(e.code));
     }
