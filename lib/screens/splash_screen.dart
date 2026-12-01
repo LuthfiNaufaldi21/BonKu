@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
-import '../providers/preferensi_provider.dart';
 import 'auth_screen.dart';
 import 'main_nav_screen.dart';
 
@@ -23,11 +22,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     _navigationTimer = Timer(const Duration(seconds: 2), () {
       if (!mounted) return;
-      // Sudah masuk sebelumnya -> langsung ke beranda; belum -> layar masuk.
       final pengguna = context.read<AuthProvider>().pengguna;
-      if (pengguna != null) {
-        context.read<PreferensiProvider>().masuk(email: pengguna.email, nama: pengguna.nama);
-      }
       Navigator.of(context).pushReplacement(
         MaterialPageRoute(
           builder: (context) => pengguna != null ? const MainNavScreen() : const AuthScreen(),
@@ -52,7 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
             Image.asset(
               'assets/logo/logo.png',
               width: 96,
-              height: 96
+              height: 96,
             ),
             const SizedBox(height: 20),
             Text(

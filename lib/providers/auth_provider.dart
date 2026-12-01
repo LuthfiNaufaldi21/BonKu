@@ -42,6 +42,12 @@ class AuthProvider extends ChangeNotifier {
         _pengguna = await _repo.daftar(nama: nama, email: email, sandi: sandi);
       });
 
+  /// Mengubah nama akun. Mengembalikan true jika berhasil.
+  Future<bool> ubahNama(String nama) => _jalankan(() async {
+        await _repo.ubahNama(nama);
+        _pengguna = _repo.penggunaSaatIni;
+      });
+
   Future<bool> kirimResetSandi(String email) =>
       _jalankan(() => _repo.kirimResetSandi(email));
 

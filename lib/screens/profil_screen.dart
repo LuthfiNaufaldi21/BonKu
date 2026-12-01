@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
+import '../models/pengguna.dart';
+import '../providers/auth_provider.dart';
 import '../providers/kategori_provider.dart';
 import '../providers/preferensi_provider.dart';
 import '../providers/transaksi_provider.dart';
@@ -17,6 +20,7 @@ class ProfilScreen extends StatelessWidget {
     final pref = context.watch<PreferensiProvider>();
     final trx = context.watch<TransaksiProvider>();
     final kategori = context.watch<KategoriProvider>();
+    final pengguna = context.watch<AuthProvider>().pengguna;
 
     return Scaffold(
       backgroundColor: theme.colorScheme.surface,
@@ -38,7 +42,7 @@ class ProfilScreen extends StatelessWidget {
               style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            _buildAccountDetails(theme, pref),
+            _buildAccountDetails(theme, pref, pengguna),
             const SizedBox(height: 24),
             _buildEditProfileButton(context, theme),
           ],
@@ -51,6 +55,7 @@ class ProfilScreen extends StatelessWidget {
     final cs = theme.colorScheme;
     final foto = pref.fotoBytes;
     final ImageProvider? imageProvider = foto == null ? null : MemoryImage(foto);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -73,7 +78,7 @@ class ProfilScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  pref.nama,
+                  pref.namaTampil,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -143,8 +148,13 @@ class ProfilScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildAccountDetails(ThemeData theme, PreferensiProvider pref) {
+  Widget _buildAccountDetails(ThemeData theme, PreferensiProvider pref, Pengguna? pengguna) {
+    final uid = pengguna?.uid ?? '';
+    final idTampil = uid.length >= 6 ? 'BONKU-${uid.substring(0, 6).toUpperCase()}' : '-';
+    final dibuat = pengguna?.dibuatPada;
+    final bergabung = dibuat == null ? '-' : Format.bulanTahun(dibuat);
     final garis = Divider(height: 1, color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2));
+
     return Container(
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
@@ -153,13 +163,13 @@ class ProfilScreen extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _buildDetailRow(theme, Icons.badge_rounded, 'ID Pengguna', 'BONKU-99281'),
+          _buildDetailRow(theme, Icons.badge_rounded, 'ID Pengguna', idTampil),
           garis,
-          _buildDetailRow(theme, Icons.phone_rounded, 'No. Telepon', pref.telepon),
+          _buildDetailRow(theme, Icons.phone_rounded, 'No. Telepon', pref.telepon.isEmpty ? 'Belum diisi' : pref.telepon),
           garis,
-          _buildDetailRow(theme, Icons.info_outline_rounded, 'Bio', pref.bio),
+          _buildDetailRow(theme, Icons.info_outline_rounded, 'Bio', pref.bio.isEmpty ? 'Belum diisi' : pref.bio),
           garis,
-          _buildDetailRow(theme, Icons.calendar_today_rounded, 'Bergabung', 'September 2026'),
+          _buildDetailRow(theme, Icons.calendar_today_rounded, 'Bergabung', bergabung),
         ],
       ),
     );

@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../models/transaksi.dart';
+import '../providers/preferensi_provider.dart';
+import '../services/share_intake.dart';
 import 'confirmation_screen.dart';
 import 'home_screen.dart';
 import 'notifikasi_screen.dart';
 import 'pengaturan_screen.dart';
 import 'profil_screen.dart';
 import 'scan_screen.dart';
-import '../services/share_intake.dart';
 import 'semua_resi_screen.dart';
 import 'statistik_screen.dart';
-import '../providers/preferensi_provider.dart';
-import 'package:provider/provider.dart';
 
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
@@ -27,7 +27,6 @@ class _MainNavScreenState extends State<MainNavScreen> {
   void initState() {
     super.initState();
     ShareIntake.instance.tertunda.addListener(_periksaKiriman);
-    // Kiriman yang sudah menunggu sebelum layar ini tampil (mis. saat Splash).
     WidgetsBinding.instance.addPostFrameCallback((_) => _periksaKiriman());
   }
 
@@ -37,7 +36,6 @@ class _MainNavScreenState extends State<MainNavScreen> {
     super.dispose();
   }
 
-  /// Gambar dari tombol Share aplikasi lain langsung masuk ke alur scan.
   void _periksaKiriman() {
     final kiriman = ShareIntake.instance.tertunda.value;
     if (kiriman == null || !mounted) return;
@@ -126,7 +124,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final pref = context.watch<PreferensiProvider>();
-    final pendek = MediaQuery.sizeOf(context).height < 500; // mis. HP landscape
+    final pendek = MediaQuery.sizeOf(context).height < 500;
 
     return Scaffold(
       backgroundColor: colorScheme.surface,
@@ -150,7 +148,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Halo, ${pref.nama.split(" ")[0]} 👋',
+                  'Halo, ${pref.namaTampil.split(' ').first} 👋',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
