@@ -14,7 +14,12 @@ String namaFileCsv({DateTime? bulan}) => bulan == null
 /// Satu baris per item resi.
 String bangunCsv(List<Transaksi> data, List<Kategori> kategori) {
   final nama = {for (final k in kategori) k.id: k.nama};
-  String q(Object? v) => '"${v.toString().replaceAll('"', '""')}"';
+  // Netralkan "CSV injection": sel berawalan = + - @ dianggap rumus oleh Excel/Sheets.
+  String q(Object? v) {
+    var s = v.toString();
+    if (RegExp(r'^[=+\-@\t\r]').hasMatch(s)) s = "'$s";
+    return '"${s.replaceAll('"', '""')}"';
+  }
   return [
     'Tanggal,Toko,Sumber,Item,Kategori,Harga (Rp),Catatan',
     for (final t in data)

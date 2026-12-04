@@ -1,9 +1,61 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Tiap pengguna hanya boleh membaca dan menulis datanya sendiri.
-    match /users/{uid}/{dokumen=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+
+    function pemilik(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+    function teks(nilai, min, maks) {
+      return nilai is string && nilai.size() >= min && nilai.size() <= maks;
+    }
+    function teksAtauNull(nilai, maks) {
+      return nilai == null || (nilai is string && nilai.size() <= maks);
+    }
+
+    // Resi: hanya pemilik, dengan bentuk dan ukuran data yang divalidasi.
+    match /users/{uid}/transaksi/{id} {
+      allow read, delete: if pemilik(uid);
+      allow create, update: if pemilik(uid)
+        && request.resource.data.keys().hasOnly(
+             ['toko', 'tanggal', 'sumber', 'catatan', 'imagePath', 'total', 'items'])
+        && request.resource.data.keys().hasAll(
+             ['toko', 'tanggal', 'sumber', 'catatan', 'total', 'items'])
+        && teks(request.resource.data.toko, 0, 100)
+        && request.resource.data.tanggal is timestamp
+        && request.resource.data.sumber in ['kamera', 'share', 'manual']
+        && teks(request.resource.data.catatan, 0, 200)
+        && teksAtauNull(request.resource.data.get('imagePath', null), 500)
+        && request.resource.data.total is int
+        && request.resource.data.total >= 0
+        && request.resource.data.total <= 100000000000
+        && request.resource.data.items is list
+        && request.resource.data.items.size() <= 100;
+    }
+
+    match /users/{uid}/kategori/{id} {
+      allow read, delete: if pemilik(uid);
+      allow create, update: if pemilik(uid)
+        && request.resource.data.keys().hasOnly(['nama', 'warna', 'urutan'])
+        && request.resource.data.keys().hasAll(['nama', 'warna', 'urutan'])
+        && teks(request.resource.data.nama, 1, 50)
+        && request.resource.data.warna is int
+        && request.resource.data.urutan is number;
+    }
+
+    match /users/{uid}/profil/{dokumen} {
+      allow read, delete: if pemilik(uid);
+      allow create, update: if pemilik(uid)
+        && request.resource.data.keys().hasOnly(['nama', 'telepon', 'bio', 'foto', 'diperbarui'])
+        && teks(request.resource.data.nama, 0, 100)
+        && teks(request.resource.data.telepon, 0, 30)
+        && teks(request.resource.data.bio, 0, 300)
+        && teksAtauNull(request.resource.data.get('foto', null), 900000)
+        && request.resource.data.diperbarui == request.time;
+    }
+
+    // Selain yang di atas: tolak semua.
+    match /{semua=**} {
+      allow read, write: if false;
     }
   }
 }

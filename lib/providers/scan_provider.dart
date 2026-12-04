@@ -36,7 +36,9 @@ class ScanProvider extends ChangeNotifier {
     try {
       return await pemindai.pindai(gambar: gambar, mimeType: mimeType, kategori: kategori);
     } finally {
-      debugPrint('[NFR-01] scan ${identical(pemindai, _asli) ? 'Gemini' : 'simulasi'}: ${sw.elapsedMilliseconds} ms');
+      if (kDebugMode) {
+        debugPrint('[NFR-01] scan ${identical(pemindai, _asli) ? 'Gemini' : 'simulasi'}: ${sw.elapsedMilliseconds} ms');
+      }
     }
   }
 }

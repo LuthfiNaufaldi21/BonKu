@@ -1,0 +1,4 @@
+storePassword=ISI_KATA_SANDI_KEYSTORE
+keyPassword=ISI_KATA_SANDI_KUNCI
+keyAlias=bonku
+storeFile=D:/keystore/bonku-release.jks

@@ -60,6 +60,12 @@ void main() {
       expect(csv.first, 'Tanggal,Toko,Sumber,Item,Kategori,Harga (Rp),Catatan');
       expect(csv[1], '2026-03-01,"Toko c","Manual","Item 0","Konsumsi",100,"a ""b"""');
     });
+    test('bangunCsv: sel berawalan rumus dinetralkan (CSV injection)', () {
+      final t = _t('z', DateTime(2026, 3, 1), [5], catatan: '@cmd').copyWith(toko: '=1+1');
+      final baris = bangunCsv([t], const []).split('\n')[1];
+      expect(baris, contains('"\'=1+1"'));
+      expect(baris, contains('"\'@cmd"'));
+    });
     test('namaFileCsv: semua dan per bulan', () {
       expect(namaFileCsv(), 'Daftar Pengeluaranmu.csv');
       expect(namaFileCsv(bulan: DateTime(2026, 10)), 'Pengeluaranmu Bulan Oktober 2026.csv');

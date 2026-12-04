@@ -17,6 +17,7 @@ class ShareIntake {
   static final ShareIntake instance = ShareIntake._();
 
   static const _saluran = MethodChannel('bonku/share');
+  static const _maksBytes = 15 * 1024 * 1024; // tolak gambar kiriman > 15 MB
 
   final ValueNotifier<GambarDibagikan?> tertunda = ValueNotifier(null);
 
@@ -37,7 +38,12 @@ class ShareIntake {
     final path = data['path'] as String?;
     if (path == null) return;
     try {
-      final bytes = await File(path).readAsBytes();
+      final berkas = File(path);
+      if (await berkas.length() > _maksBytes) {
+        await berkas.delete();
+        return;
+      }
+      final bytes = await berkas.readAsBytes();
       tertunda.value = GambarDibagikan(
         gambar: bytes,
         path: path,

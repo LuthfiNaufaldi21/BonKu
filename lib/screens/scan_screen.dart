@@ -12,6 +12,7 @@ import '../models/transaksi.dart';
 import '../providers/kategori_provider.dart';
 import '../providers/scan_provider.dart';
 import '../services/izin_perangkat.dart';
+import '../services/persetujuan_ai.dart';
 import '../services/receipt_scanner.dart';
 import '../services/share_intake.dart';
 import '../widgets/state_views.dart';
@@ -101,13 +102,13 @@ class _ScanScreenState extends State<ScanScreen> {
     try {
       final XFile? file = _kameraDalam
           ? await Navigator.of(context).push<XFile>(
-              MaterialPageRoute(builder: (_) => const KameraScreen()),
-            )
+        MaterialPageRoute(builder: (_) => const KameraScreen()),
+      )
           : await ImagePicker().pickImage(
-              source: _kamera ? ImageSource.camera : ImageSource.gallery,
-              maxWidth: 1600,
-              imageQuality: 80,
-            );
+        source: _kamera ? ImageSource.camera : ImageSource.gallery,
+        maxWidth: 1600,
+        imageQuality: 80,
+      );
       if (!mounted) return;
       if (file == null) {
         Navigator.of(context).pop();
@@ -132,13 +133,19 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _pindai({bool simulasi = false}) async {
+    final scan = context.read<ScanProvider>();
+    // Foto dikirim ke layanan AI Google: minta persetujuan sekali di awal.
+    if (!simulasi && !scan.pakaiSimulasi && !await PersetujuanAi.minta(context)) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _tahap = _Tahap.memindai;
       _pesan = null;
       _kuotaHabis = false;
       _detail = null;
     });
-    final scan = context.read<ScanProvider>();
     final kategori = context.read<KategoriProvider>().items;
 
     try {

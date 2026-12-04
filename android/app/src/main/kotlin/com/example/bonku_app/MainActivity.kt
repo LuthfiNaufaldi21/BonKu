@@ -10,6 +10,7 @@ import java.io.File
 
 class MainActivity : FlutterActivity() {
     private val namaSaluran = "bonku/share"
+    private val batasBayt = 15L * 1024 * 1024 // tolak gambar kiriman > 15 MB
     private var saluran: MethodChannel? = null
     private var awal: Map<String, String>? = null
 
@@ -56,7 +57,22 @@ class MainActivity : FlutterActivity() {
         return try {
             val tujuan = File(cacheDir, "share_${System.currentTimeMillis()}")
             val masuk = contentResolver.openInputStream(uri) ?: return null
-            masuk.use { input -> tujuan.outputStream().use { output -> input.copyTo(output) } }
+            masuk.use { input ->
+                tujuan.outputStream().use { output ->
+                    val buf = ByteArray(8192)
+                    var total = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        total += n
+                        if (total > batasBayt) {
+                            tujuan.delete()
+                            return null
+                        }
+                        output.write(buf, 0, n)
+                    }
+                }
+            }
             val mime = contentResolver.getType(uri)
                 ?.takeIf { it.startsWith("image/") && !it.contains("*") }
                 ?: mimeIntent

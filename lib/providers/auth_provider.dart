@@ -44,12 +44,18 @@ class AuthProvider extends ChangeNotifier {
 
   /// Mengubah nama akun. Mengembalikan true jika berhasil.
   Future<bool> ubahNama(String nama) => _jalankan(() async {
-        await _repo.ubahNama(nama);
-        _pengguna = _repo.penggunaSaatIni;
-      });
+    await _repo.ubahNama(nama);
+    _pengguna = _repo.penggunaSaatIni;
+  });
 
   Future<bool> kirimResetSandi(String email) =>
       _jalankan(() => _repo.kirimResetSandi(email));
+
+  /// Menghapus akun beserta seluruh datanya. Butuh kata sandi untuk konfirmasi.
+  Future<bool> hapusAkun(String sandi) => _jalankan(() async {
+    await _repo.hapusAkun(sandi: sandi);
+    _pengguna = null;
+  });
 
   Future<void> keluar() async {
     await _repo.keluar();

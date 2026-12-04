@@ -28,21 +28,24 @@ class GeminiReceiptScanner implements ReceiptScanner {
     'gemini-3.6-flash',
   ];
 
+  static const _maksItem = 100;
+  static const _maksHarga = 1000000000; // Rp 1 miliar per item
+
   final List<String> _kandidat;
   final Map<String, GenerativeModel> _model = {};
   String? _modelBerhasil;
 
   GenerativeModel _ambilModel(String nama) => _model.putIfAbsent(
-        nama,
+    nama,
         () => FirebaseAI.googleAI().generativeModel(
-          model: nama,
-          generationConfig: GenerationConfig(
-            responseMimeType: 'application/json',
-            temperature: 0.1,
-            maxOutputTokens: 8192, // model baru "berpikir" dulu; beri ruang cukup
-          ),
-        ),
-      );
+      model: nama,
+      generationConfig: GenerationConfig(
+        responseMimeType: 'application/json',
+        temperature: 0.1,
+        maxOutputTokens: 8192, // model baru "berpikir" dulu; beri ruang cukup
+      ),
+    ),
+  );
 
   @override
   Future<HasilScan> pindai({
@@ -52,9 +55,9 @@ class GeminiReceiptScanner implements ReceiptScanner {
   }) async {
     final namaKategori = [for (final k in kategori) k.nama];
     final namaLain = kategori
-            .where((k) => k.id == SeedData.katLain)
-            .map((k) => k.nama)
-            .firstOrNull ??
+        .where((k) => k.id == SeedData.katLain)
+        .map((k) => k.nama)
+        .firstOrNull ??
         'Lain-lain / Belum Dikategorikan';
     final prompt = _susunPrompt(namaKategori, namaLain);
 
@@ -67,8 +70,8 @@ class GeminiReceiptScanner implements ReceiptScanner {
       try {
         final respons = await _ambilModel(nama)
             .generateContent([
-              Content.multi([TextPart(prompt), InlineDataPart(mimeType, gambar)]),
-            ])
+          Content.multi([TextPart(prompt), InlineDataPart(mimeType, gambar)]),
+        ])
             .timeout(const Duration(seconds: 40));
 
         final teks = respons.text;
@@ -80,7 +83,7 @@ class GeminiReceiptScanner implements ReceiptScanner {
         }
         final hasil = _urai(teks, kategori, nama);
         _modelBerhasil = nama;
-        debugPrint('Gemini OK dengan model $nama');
+        if (kDebugMode) debugPrint('Gemini OK dengan model $nama');
         return hasil;
       } on ScanException {
         rethrow;
@@ -90,7 +93,7 @@ class GeminiReceiptScanner implements ReceiptScanner {
           detail: 'Timeout pada model $nama.',
         );
       } catch (e) {
-        debugPrint('Gemini error ($nama): $e');
+        if (kDebugMode) debugPrint('Gemini error ($nama): $e');
         galatTerakhir = e;
         if (_modelBerhasil == nama) _modelBerhasil = null; // model ini tidak lagi bisa dipakai
         if (_bolehCobaModelLain(e) && nama != urutan.last) continue;
@@ -159,7 +162,8 @@ Aturan:
       if (r is! Map) continue;
       var nama = (r['nama'] ?? '').toString().trim();
       final harga = _keInt(r['harga']);
-      if (nama.isEmpty || harga == null || harga <= 0) continue;
+      if (items.length >= _maksItem) break;
+      if (nama.isEmpty || harga == null || harga <= 0 || harga > _maksHarga) continue;
       if (nama.length > 40) nama = nama.substring(0, 40).trimRight();
       items.add(ItemScan(nama: nama, kategoriId: idKategori(r['kategori']), harga: harga));
     }
@@ -202,14 +206,14 @@ Aturan:
 
     if (t.contains('app check') || t.contains('appcheck') || t.contains('app_check')) {
       return ScanException(
-        'App Check belum siap. Daftarkan token debug di Firebase Console (Security, App Check).',
-        detail: detail,
+        'Pemindai tidak bisa memverifikasi perangkat ini. Pastikan BonKu dipasang dari sumber resmi, atau catat lewat Input Manual.',
+        detail: '$detail\nPetunjuk: daftarkan token debug di Firebase Console (App Check).',
       );
     }
     if (t.contains('404') || t.contains('not found') || t.contains('not_found')) {
       return ScanException(
-        'Model AI tidak tersedia. Daftar model di GeminiReceiptScanner perlu diperbarui.',
-        detail: detail,
+        'Layanan pembaca struk sedang tidak tersedia. Coba lagi nanti atau gunakan Input Manual.',
+        detail: '$detail\nPetunjuk: perbarui daftar model di GeminiReceiptScanner.',
       );
     }
     if (t.contains('429') ||
@@ -228,14 +232,14 @@ Aturan:
         t.contains('service_disabled') ||
         t.contains('api has not')) {
       return ScanException(
-        'Firebase AI Logic belum aktif untuk proyek ini. Aktifkan di Firebase Console, menu AI Logic.',
-        detail: detail,
+        'Layanan pembaca struk belum aktif. Coba lagi nanti atau gunakan Input Manual.',
+        detail: '$detail\nPetunjuk: aktifkan Firebase AI Logic di Firebase Console.',
       );
     }
     if (t.contains('permission') || t.contains('403')) {
       return ScanException(
-        'Akses ke layanan AI ditolak. Periksa pengaturan AI Logic dan App Check di Firebase Console.',
-        detail: detail,
+        'Akses ke layanan pembaca struk ditolak. Coba lagi nanti atau gunakan Input Manual.',
+        detail: '$detail\nPetunjuk: periksa pengaturan AI Logic dan App Check di Firebase Console.',
       );
     }
     if (t.contains('socket') ||

@@ -36,14 +36,14 @@ class _AuthScreenState extends State<AuthScreen> {
 
     final ok = _isSignUp
         ? await auth.daftar(
-            nama: _nameController.text,
-            email: _emailController.text,
-            sandi: _passwordController.text,
-          )
+      nama: _nameController.text,
+      email: _emailController.text,
+      sandi: _passwordController.text,
+    )
         : await auth.masuk(
-            email: _emailController.text,
-            sandi: _passwordController.text,
-          );
+      email: _emailController.text,
+      sandi: _passwordController.text,
+    );
 
     if (!ok) {
       messenger.showSnackBar(
@@ -192,7 +192,12 @@ class _AuthScreenState extends State<AuthScreen> {
                             validator: (value) {
                               final required = _requiredValidator(value, 'Kata sandi');
                               if (required != null) return required;
-                              if (value!.length < 6) return 'Minimal 6 karakter';
+                              if (_isSignUp) {
+                                if (value!.length < 8) return 'Minimal 8 karakter';
+                                if (!RegExp(r'[A-Za-z]').hasMatch(value) || !RegExp(r'\d').hasMatch(value)) {
+                                  return 'Harus memuat huruf dan angka';
+                                }
+                              }
                               return null;
                             },
                           ),
@@ -205,19 +210,19 @@ class _AuthScreenState extends State<AuthScreen> {
                       alignment: Alignment.topCenter,
                       child: !_isSignUp
                           ? Align(
-                              alignment: Alignment.centerRight,
-                              child: Padding(
-                                padding: const EdgeInsets.only(top: 8),
-                                child: TextButton(
-                                  onPressed: () => showDialog<void>(
-                                    context: context,
-                                    builder: (_) => _LupaSandiDialog(emailAwal: _emailController.text),
-                                  ),
-                                  style: TextButton.styleFrom(foregroundColor: colors.primary),
-                                  child: const Text('Lupa kata sandi?', style: TextStyle(fontWeight: FontWeight.w600)),
-                                ),
-                              ),
-                            )
+                        alignment: Alignment.centerRight,
+                        child: Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: TextButton(
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => _LupaSandiDialog(emailAwal: _emailController.text),
+                            ),
+                            style: TextButton.styleFrom(foregroundColor: colors.primary),
+                            child: const Text('Lupa kata sandi?', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      )
                           : const SizedBox(height: 24),
                     ),
                     Container(
@@ -247,10 +252,10 @@ class _AuthScreenState extends State<AuthScreen> {
                         ),
                         icon: sedangProses
                             ? SizedBox(
-                                height: 18,
-                                width: 18,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: colors.onPrimary),
-                              )
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: colors.onPrimary),
+                        )
                             : Icon(_isSignUp ? Icons.person_add_alt_1_rounded : Icons.login_rounded, color: colors.onPrimary),
                         label: Text(
                           sedangProses ? 'Memproses...' : (_isSignUp ? 'Daftar Sekarang' : 'Masuk'),
@@ -280,12 +285,12 @@ class _AuthScreenState extends State<AuthScreen> {
           borderRadius: BorderRadius.circular(12),
           boxShadow: isSelected
               ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            )
+          ]
               : [],
         ),
         child: Text(

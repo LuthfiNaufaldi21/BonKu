@@ -19,6 +19,9 @@ class SalinanOffline {
     final s = await _brankas.read(key: _kunci(nama));
     return s == null ? null : jsonDecode(s);
   }
+
+  /// Hapus semua salinan (saat keluar akun atau hapus akun).
+  static Future<void> hapusSemua() => _brankas.deleteAll().catchError((_) {});
 }
 
 /// True jika galat disebabkan tidak ada koneksi (bukan masalah izin/data).
@@ -75,5 +78,17 @@ Future<void> tulisBatch(
       op(batch);
     }
     await batch.commit();
+  }
+}
+
+/// Menghapus seluruh data milik pengguna di Firestore (resi, kategori, profil).
+Future<void> hapusDataPengguna(String uid, {FirebaseFirestore? db}) async {
+  final firestore = db ?? FirebaseFirestore.instance;
+  final induk = firestore.collection('users').doc(uid);
+  for (final nama in ['transaksi', 'kategori', 'profil']) {
+    final snap = await induk.collection(nama).get(const GetOptions(source: Source.server));
+    await tulisBatch(firestore, [
+      for (final d in snap.docs) (batch) => batch.delete(d.reference),
+    ]);
   }
 }

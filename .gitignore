@@ -46,3 +46,11 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Keamanan: jangan pernah di-commit (kunci penandatangan, rahasia)
+android/key.properties
+**/*.jks
+**/*.keystore
+*.pem
+.env
+.env.*

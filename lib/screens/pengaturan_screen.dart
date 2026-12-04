@@ -11,6 +11,7 @@ import '../utils/ekspor_csv.dart';
 import '../utils/format.dart';
 import '../utils/ringkasan.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/hapus_akun_dialog.dart';
 import 'auth_screen.dart';
 import 'kategori_list_screen.dart';
 
@@ -219,6 +220,20 @@ class PengaturanScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _hapusAkun(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final ok = await tampilkanHapusAkun(context);
+    if (!ok) return;
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const AuthScreen()),
+          (route) => false,
+    );
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Akunmu dan seluruh datamu sudah dihapus.')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -303,8 +318,11 @@ class PengaturanScreen extends StatelessWidget {
               judul: 'Privasi & Keamanan',
               pesan: 'Resi dan kategorimu disimpan di akunmu pada Cloud Firestore, dan aturan keamanan '
                   'membatasi akses hanya untuk akunmu sendiri. Salinan resi untuk mode offline disimpan '
-                  'terenkripsi di perangkat (Android Keystore). '
-                  'Gambar struk tidak disimpan ke database; saat scan, foto dikirim sementara ke layanan Google Gemini untuk dibaca.',
+                  'terenkripsi di perangkat (Android Keystore) dan dihapus saat kamu keluar akun. '
+                  'Gambar struk tidak disimpan ke database BonKu; saat scan, foto dikirim sementara ke '
+                  'layanan Google Gemini untuk dibaca, dan pemrosesannya mengikuti kebijakan Google. '
+                  'BonKu tidak menampilkan iklan dan tidak memakai layanan analitik atau pelacakan. '
+                  'Kamu bisa menghapus akun beserta seluruh datamu kapan saja lewat menu Hapus Akun.',
             ),
           ),
           _buildSettingItem(
@@ -313,6 +331,14 @@ class PengaturanScreen extends StatelessWidget {
             title: 'Ekspor Pengeluaran',
             subtitle: 'Simpan semua atau per bulan sebagai file CSV',
             onTap: () => _ekspor(context),
+          ),
+          _buildSettingItem(
+            theme,
+            icon: Icons.delete_forever_rounded,
+            title: 'Hapus Akun',
+            subtitle: 'Hapus akun dan seluruh datamu secara permanen',
+            iconColor: colorScheme.error,
+            onTap: () => _hapusAkun(context),
           ),
           if (pref.modeDemo) ...[
             const SizedBox(height: 24),

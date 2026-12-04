@@ -32,4 +32,7 @@ abstract class AuthRepository {
   Future<void> keluar();
 
   Future<void> kirimResetSandi(String email);
+
+  /// Menghapus akun dan seluruh data pengguna secara permanen (butuh kata sandi).
+  Future<void> hapusAkun({required String sandi});
 }
