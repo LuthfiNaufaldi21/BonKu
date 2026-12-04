@@ -4,10 +4,6 @@ import '../models/transaksi.dart';
 import '../repositories/transaksi_repository.dart';
 import '../utils/helpers.dart';
 
-/// State bersama untuk modul Transaksi. Semua layar membaca data dari sini,
-/// sehingga perubahan di satu layar langsung terlihat di layar lain.
-/// Provider memperbarui daftar lokalnya sendiri setelah repository berhasil,
-/// jadi tidak bergantung pada jenis repository (memori atau Firestore).
 class TransaksiProvider extends ChangeNotifier {
   TransaksiProvider(this._repo);
 
@@ -18,12 +14,16 @@ class TransaksiProvider extends ChangeNotifier {
   String? _errorMessage;
   bool _isSubmitting = false;
   bool _simulasiGagal = false;
+  bool _offline = false;
 
   List<Transaksi> get items => List.unmodifiable(_items);
   LoadStatus get status => _status;
   String? get errorMessage => _errorMessage;
   bool get isSubmitting => _isSubmitting;
   bool get isEmpty => _status == LoadStatus.success && _items.isEmpty;
+
+  /// True jika daftar berasal dari salinan offline (tidak ada koneksi).
+  bool get offline => _offline;
 
   /// Saklar demo: jika true, semua operasi berpura-pura gagal.
   bool get simulasiGagal => _simulasiGagal;
@@ -42,6 +42,7 @@ class TransaksiProvider extends ChangeNotifier {
     _uid = uid;
     Future.microtask(() {
       _items = [];
+      _offline = false;
       _status = LoadStatus.initial;
       _errorMessage = null;
       notifyListeners();
@@ -64,8 +65,10 @@ class TransaksiProvider extends ChangeNotifier {
     try {
       await _cekSimulasi('memuat');
       _items = _urutkan(await _repo.getAll());
+      _offline = _repo.dariSalinan;
       _status = LoadStatus.success;
     } catch (e) {
+      _offline = false;
       _status = LoadStatus.error;
       _errorMessage = _bersihkan(e);
     }
@@ -74,30 +77,30 @@ class TransaksiProvider extends ChangeNotifier {
 
   /// Mengembalikan true jika berhasil. Jika gagal, lihat [errorMessage].
   Future<bool> tambah(Transaksi t) => _jalankan('menyimpan', () async {
-        await _repo.tambah(t);
-        _items = _urutkan([..._items, t]);
-      });
+    await _repo.tambah(t);
+    _items = _urutkan([..._items, t]);
+  });
 
   Future<bool> ubah(Transaksi t) => _jalankan('menyimpan', () async {
-        await _repo.ubah(t);
-        _items = _urutkan([for (final e in _items) e.id == t.id ? t : e]);
-      });
+    await _repo.ubah(t);
+    _items = _urutkan([for (final e in _items) e.id == t.id ? t : e]);
+  });
 
   Future<bool> hapus(String id) => _jalankan('menghapus', () async {
-        await _repo.hapus(id);
-        _items = _items.where((e) => e.id != id).toList();
-      });
+    await _repo.hapus(id);
+    _items = _items.where((e) => e.id != id).toList();
+  });
 
   /// Fitur demo: kosongkan semua transaksi / pulihkan data awal.
   Future<bool> kosongkan() => _jalankan('menghapus', () async {
-        await _repo.kosongkan();
-        _items = [];
-      });
+    await _repo.kosongkan();
+    _items = [];
+  });
 
   Future<bool> pulihkan() => _jalankan('memulihkan', () async {
-        await _repo.pulihkan();
-        _items = _urutkan(await _repo.getAll());
-      });
+    await _repo.pulihkan();
+    _items = _urutkan(await _repo.getAll());
+  });
 
   Future<bool> _jalankan(String namaAksi, Future<void> Function() aksi) async {
     if (_isSubmitting) return false; // cegah submit ganda

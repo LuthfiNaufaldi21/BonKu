@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../models/transaksi.dart';
 import '../providers/preferensi_provider.dart';
+import '../providers/transaksi_provider.dart';
 import '../services/share_intake.dart';
+import '../widgets/state_views.dart';
 import 'confirmation_screen.dart';
 import 'home_screen.dart';
 import 'notifikasi_screen.dart';
@@ -124,6 +126,7 @@ class _MainNavScreenState extends State<MainNavScreen> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final pref = context.watch<PreferensiProvider>();
+    final offline = context.select<TransaksiProvider, bool>((t) => t.offline);
     final pendek = MediaQuery.sizeOf(context).height < 500;
 
     return Scaffold(
@@ -188,9 +191,15 @@ class _MainNavScreenState extends State<MainNavScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: IndexedStack(
-        index: _currentIndex,
-        children: _pages,
+      body: Column(
+        children: [
+          if (offline)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
+              child: BannerOffline(),
+            ),
+          Expanded(child: IndexedStack(index: _currentIndex, children: _pages)),
+        ],
       ),
       bottomNavigationBar: SafeArea(
         child: Container(

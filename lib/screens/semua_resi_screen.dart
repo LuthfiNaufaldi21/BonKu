@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/transaksi.dart';
+import '../providers/kategori_provider.dart';
 import '../providers/transaksi_provider.dart';
 import '../utils/format.dart';
 import '../utils/helpers.dart';
@@ -69,34 +70,43 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
     return Scaffold(
       backgroundColor: cs.surface,
       body: SafeArea(
-        child: CustomScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Semua Resi & Transaksi',
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Semua resi yang sudah kamu catat, dari scan maupun input manual',
-                      style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
-                    ),
-                    const SizedBox(height: 16),
-                    _buildSearchBar(theme),
-                    const SizedBox(height: 12),
-                    _buildSumberChips(),
-                  ],
+        child: RefreshIndicator(
+          onRefresh: () async {
+            await Future.wait([
+              context.read<TransaksiProvider>().muat(),
+              context.read<KategoriProvider>().muat(),
+            ]);
+          },
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Semua Resi & Transaksi',
+                        style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Semua resi yang sudah kamu catat, dari scan maupun input manual',
+                        style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12),
+                      ),
+                      const SizedBox(height: 16),
+                      _buildSearchBar(theme),
+                      const SizedBox(height: 12),
+                      _buildSumberChips(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            ..._buildIsi(trx, theme),
-          ],
+              ..._buildIsi(trx, theme),
+            ],
+          ),
         ),
       ),
     );
@@ -105,7 +115,12 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
   List<Widget> _buildIsi(TransaksiProvider trx, ThemeData theme) {
     Widget isi(Widget child) => SliverFillRemaining(hasScrollBody: false, child: child);
 
-    switch (trx.status) {
+    // Saat tarik-untuk-memuat-ulang, daftar lama tetap tampil.
+    final status = (trx.status == LoadStatus.loading && trx.items.isNotEmpty)
+        ? LoadStatus.success
+        : trx.status;
+
+    switch (status) {
       case LoadStatus.initial:
       case LoadStatus.loading:
         return [isi(const LoadingView(pesan: 'Memuat resi...'))];
@@ -114,6 +129,7 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
           isi(ErrorView(
             pesan: trx.errorMessage ?? 'Terjadi kesalahan.',
             onRetry: trx.muat,
+            tarikUntukMuat: false,
           )),
         ];
       case LoadStatus.success:
@@ -185,13 +201,13 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
           suffixIcon: _query.isEmpty
               ? null
               : IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 20),
-                  tooltip: 'Hapus pencarian',
-                  onPressed: () {
-                    _searchController.clear();
-                    setState(() => _query = '');
-                  },
-                ),
+            icon: const Icon(Icons.close_rounded, size: 20),
+            tooltip: 'Hapus pencarian',
+            onPressed: () {
+              _searchController.clear();
+              setState(() => _query = '');
+            },
+          ),
         ),
         onChanged: (value) => setState(() => _query = value),
       ),
@@ -200,13 +216,13 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
 
   Widget _buildSumberChips() {
     Widget chip(String label, SumberResi? nilai) => Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: ChoiceChip(
-            label: Text(label),
-            selected: _sumber == nilai,
-            onSelected: (_) => setState(() => _sumber = nilai),
-          ),
-        );
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        label: Text(label),
+        selected: _sumber == nilai,
+        onSelected: (_) => setState(() => _sumber = nilai),
+      ),
+    );
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,

@@ -1,13 +1,38 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+/// Salinan data untuk mode offline, tersimpan terenkripsi (Android Keystore).
+class SalinanOffline {
+  SalinanOffline._();
+  static const _brankas = FlutterSecureStorage();
+
+  static String _kunci(String nama) => '${nama}_${FirebaseAuth.instance.currentUser?.uid}';
+
+  static Future<void> simpan(String nama, Object data) =>
+      _brankas.write(key: _kunci(nama), value: jsonEncode(data)).catchError((_) {});
+
+  static Future<Object?> baca(String nama) async {
+    final s = await _brankas.read(key: _kunci(nama));
+    return s == null ? null : jsonDecode(s);
+  }
+}
+
+/// True jika galat disebabkan tidak ada koneksi (bukan masalah izin/data).
+bool galatJaringan(Object e) =>
+    e is TimeoutException || (e is FirebaseException && e.code == 'unavailable');
+
+const pesanOffline =
+    'Tidak ada koneksi internet. Periksa jaringanmu, lalu tarik ke bawah atau ketuk "Coba lagi".';
 
 CollectionReference<Map<String, dynamic>> koleksiPengguna(
-  String nama, {
-  FirebaseFirestore? db,
-  FirebaseAuth? auth,
-}) {
+    String nama, {
+      FirebaseFirestore? db,
+      FirebaseAuth? auth,
+    }) {
   final uid = (auth ?? FirebaseAuth.instance).currentUser?.uid;
   if (uid == null) throw Exception('Belum masuk. Silakan masuk terlebih dulu.');
   return (db ?? FirebaseFirestore.instance).collection('users').doc(uid).collection(nama);
@@ -40,9 +65,9 @@ String _pesan(String kode) {
 }
 
 Future<void> tulisBatch(
-  FirebaseFirestore db,
-  List<void Function(WriteBatch batch)> operasi,
-) async {
+    FirebaseFirestore db,
+    List<void Function(WriteBatch batch)> operasi,
+    ) async {
   const ukuran = 400;
   for (var i = 0; i < operasi.length; i += ukuran) {
     final batch = db.batch();

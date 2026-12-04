@@ -19,6 +19,9 @@ class InMemoryTransaksiRepository implements TransaksiRepository {
   Future<void> _tunda() => Future<void>.delayed(jeda);
 
   @override
+  bool get dariSalinan => false;
+
+  @override
   Future<List<Transaksi>> getAll() async {
     await _tunda();
     return List.of(_data);

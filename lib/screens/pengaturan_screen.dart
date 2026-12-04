@@ -8,6 +8,8 @@ import '../providers/scan_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaksi_provider.dart';
 import '../utils/ekspor_csv.dart';
+import '../utils/format.dart';
+import '../utils/ringkasan.dart';
 import '../widgets/dialogs.dart';
 import 'auth_screen.dart';
 import 'kategori_list_screen.dart';
@@ -147,6 +149,76 @@ class PengaturanScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _ekspor(BuildContext context) async {
+    final trx = context.read<TransaksiProvider>();
+    final kategori = context.read<KategoriProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+
+    if (trx.items.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Belum ada pengeluaran yang bisa diekspor.')),
+      );
+      return;
+    }
+
+    final bulan = Ringkasan.daftarBulan(trx.items).reversed.toList();
+    final pilihan = await showModalBottomSheet<({DateTime? bulan})>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            children: [
+              const Text(
+                'Ekspor Pengeluaran',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Pilih periode yang ingin diekspor ke file CSV.',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.all_inbox_rounded),
+                title: const Text('Semua pengeluaran'),
+                subtitle: Text('${trx.items.length} resi'),
+                onTap: () => Navigator.pop(ctx, (bulan: null)),
+              ),
+              const Divider(),
+              for (final b in bulan)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.calendar_month_rounded),
+                  title: Text(Format.bulanTahun(b)),
+                  subtitle: Text('${Ringkasan.pada(trx.items, b).length} resi'),
+                  onTap: () => Navigator.pop(ctx, (bulan: b)),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (pilihan == null) return;
+
+    final data = pilihan.bulan == null ? trx.items : Ringkasan.pada(trx.items, pilihan.bulan!);
+    try {
+      await bagikanCsv(data, kategori.items, bulan: pilihan.bulan);
+    } catch (_) {
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Gagal mengekspor data. Coba lagi.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -237,10 +309,10 @@ class PengaturanScreen extends StatelessWidget {
           ),
           _buildSettingItem(
             theme,
-            icon: Icons.cloud_done_rounded,
-            title: 'Ekspor Data (CSV)',
-            subtitle: 'Data otomatis tersimpan di akunmu; ketuk untuk ekspor',
-            onTap: () => bagikanCsv(trx.items, kategori.items),
+            icon: Icons.file_download_rounded,
+            title: 'Ekspor Pengeluaran',
+            subtitle: 'Simpan semua atau per bulan sebagai file CSV',
+            onTap: () => _ekspor(context),
           ),
           if (pref.modeDemo) ...[
             const SizedBox(height: 24),

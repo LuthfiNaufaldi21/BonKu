@@ -57,8 +57,12 @@ void main() {
         const [Kategori(id: SeedData.katKonsumsi, nama: 'Konsumsi', warna: 0)],
       ).split('\n');
       expect(csv.length, 3);
-      expect(csv.first, 'tanggal,toko,sumber,item,kategori,harga,catatan');
-      expect(csv[1], '"2026-03-01","Toko c","manual","Item 0","Konsumsi","100","a ""b"""');
+      expect(csv.first, 'Tanggal,Toko,Sumber,Item,Kategori,Harga (Rp),Catatan');
+      expect(csv[1], '2026-03-01,"Toko c","Manual","Item 0","Konsumsi",100,"a ""b"""');
+    });
+    test('namaFileCsv: semua dan per bulan', () {
+      expect(namaFileCsv(), 'Daftar Pengeluaranmu.csv');
+      expect(namaFileCsv(bulan: DateTime(2026, 10)), 'Pengeluaranmu Bulan Oktober 2026.csv');
     });
   });
 
@@ -67,6 +71,7 @@ void main() {
       final p = _provider([a, b]);
       await p.muat();
       expect(p.status, LoadStatus.success);
+      expect(p.offline, isFalse);
       expect(p.items.map((e) => e.id), ['b', 'a']);
     });
     test('tambah, ubah, hapus', () async {

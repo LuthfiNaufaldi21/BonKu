@@ -21,7 +21,7 @@ Tugas kelompok **JD Team** — Mata Kuliah Pemrograman Mobile, Universitas Sumat
 - **Monthly Wrapped**: 7 slide interaktif (total, kategori teratas, transaksi terbesar, hari paling boros, perbandingan dengan bulan lalu, ringkasan).
 - **Akun**: daftar, masuk, lupa kata sandi, dan keluar (Firebase Authentication). Data tiap akun terpisah.
 - **Profil, pengingat, dan tema** (terang/gelap), serta notifikasi di dalam aplikasi yang dibentuk dari data nyata.
-- **Ekspor CSV** di Pengaturan: semua resi (satu baris per item) dibagikan sebagai file `bonku_resi.csv`.
+- **Ekspor CSV** di Pengaturan: pilih semua pengeluaran atau satu bulan, lalu bagikan sebagai file bernama "Daftar Pengeluaranmu" atau "Pengeluaranmu Bulan Oktober 2026" (satu baris per item).
 - **Mode demo** di Pengaturan: simulasi gagal, kosongkan data, pulihkan data contoh, dan pemindai simulasi.
 
 ## Teknologi
@@ -148,6 +148,6 @@ Perbedaan dari rancangan awal: aplikasi memakai Flutter (bukan komponen Android 
 ## Batasan yang diketahui
 
 - Gambar struk tidak diunggah (sesuai NFR-02). Path foto kamera bersifat sementara, sehingga pratinjau struk lama tidak dijamin muncul lagi.
-- Kategori butuh koneksi saat dimuat; resi tetap terbaca offline dari salinan terenkripsi.
+- Saat offline, resi dan kategori terakhir tetap terbaca dari salinan terenkripsi dan muncul banner offline; tarik layar ke bawah untuk memuat ulang saat koneksi kembali.
 - Saat offline, penyimpanan menampilkan pesan koneksi setelah 10 detik; Firestore tetap mengirim perubahannya saat kembali online.
 - Kuota Gemini gratis bisa habis. Aplikasi menampilkan pesan dan menawarkan input manual atau hasil simulasi.

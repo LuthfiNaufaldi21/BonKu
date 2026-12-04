@@ -1,8 +1,5 @@
-import 'dart:convert';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../data/seed_data.dart';
 import '../models/item_transaksi.dart';
@@ -18,9 +15,14 @@ class FirestoreTransaksiRepository implements TransaksiRepository {
   final FirebaseFirestore _db;
   final FirebaseAuth _auth;
   static const _tulis = Duration(seconds: 10);
-  // Salinan offline terenkripsi (Android Keystore), pengganti cache Firestore (NFR-03).
-  static const _brankas = FlutterSecureStorage();
-  String get _kunci => 'trx_${_auth.currentUser?.uid}';
+  static const _baca = Duration(seconds: 8);
+  // Baca dari server saja: tanpa cache Firestore, kueri offline akan "sukses kosong".
+  static const _server = GetOptions(source: Source.server);
+
+  bool _dariSalinan = false;
+
+  @override
+  bool get dariSalinan => _dariSalinan;
 
   CollectionReference<Map<String, dynamic>> get _koleksi =>
       koleksiPengguna('transaksi', db: _db, auth: _auth);
@@ -38,15 +40,18 @@ class FirestoreTransaksiRepository implements TransaksiRepository {
     ],
   };
 
-  Transaksi _dariDoc(DocumentSnapshot<Map<String, dynamic>> d) => _dariMap(d.id, d.data() ?? {});
+  Map<String, dynamic> _keSalinan(Transaksi t) =>
+      {..._keMap(t), 'id': t.id, 'tanggal': t.tanggal.millisecondsSinceEpoch};
 
-  List<Transaksi> _bacaSalinan(String s) => [
-    for (final e in (jsonDecode(s) as Map<String, dynamic>).entries)
-      _dariMap(e.key, {
-        ...e.value as Map<String, dynamic>,
-        'tanggal': Timestamp.fromMillisecondsSinceEpoch(e.value['tanggal'] as int),
+  List<Transaksi> _dariSalinanJson(List<dynamic> data) => [
+    for (final e in data)
+      _dariMap(e['id'] as String, {
+        ...Map<String, dynamic>.from(e as Map),
+        'tanggal': Timestamp.fromMillisecondsSinceEpoch(e['tanggal'] as int),
       }),
   ]..sort((a, b) => b.tanggal.compareTo(a.tanggal));
+
+  Transaksi _dariDoc(DocumentSnapshot<Map<String, dynamic>> d) => _dariMap(d.id, d.data() ?? {});
 
   Transaksi _dariMap(String id, Map<String, dynamic> m) {
     final mentah = (m['items'] as List<dynamic>?) ?? const [];
@@ -76,22 +81,22 @@ class FirestoreTransaksiRepository implements TransaksiRepository {
   @override
   Future<List<Transaksi>> getAll() => lindungi(() async {
     try {
-      final snap = await _koleksi.orderBy('tanggal', descending: true).get();
+      final snap = await _koleksi
+          .orderBy('tanggal', descending: true)
+          .get(_server)
+          .timeout(_baca);
       final hasil = snap.docs.map(_dariDoc).toList();
-      _brankas
-          .write(
-        key: _kunci,
-        value: jsonEncode(
-          {for (final t in hasil) t.id: _keMap(t)},
-          toEncodable: (o) => o is Timestamp ? o.millisecondsSinceEpoch : o,
-        ),
-      )
-          .catchError((_) {});
+      SalinanOffline.simpan('transaksi', [for (final t in hasil) _keSalinan(t)]);
+      _dariSalinan = false;
       return hasil;
-    } catch (_) {
-      final s = await _brankas.read(key: _kunci); // offline: pakai salinan terenkripsi
-      if (s == null) rethrow;
-      return _bacaSalinan(s);
+    } catch (e) {
+      if (!galatJaringan(e)) rethrow;
+      final salinan = await SalinanOffline.baca('transaksi');
+      if (salinan is List) {
+        _dariSalinan = true;
+        return _dariSalinanJson(salinan);
+      }
+      throw Exception(pesanOffline);
     }
   });
 
@@ -121,7 +126,7 @@ class FirestoreTransaksiRepository implements TransaksiRepository {
 
   @override
   Future<void> kosongkan() => lindungi(() async {
-    final snap = await _koleksi.get();
+    final snap = await _koleksi.get(_server);
     await tulisBatch(_db, [
       for (final d in snap.docs) (batch) => batch.delete(d.reference),
     ]);
@@ -129,7 +134,7 @@ class FirestoreTransaksiRepository implements TransaksiRepository {
 
   @override
   Future<void> pulihkan() => lindungi(() async {
-    final lama = await _koleksi.get();
+    final lama = await _koleksi.get(_server);
     await tulisBatch(_db, [
       for (final d in lama.docs) (batch) => batch.delete(d.reference),
     ]);

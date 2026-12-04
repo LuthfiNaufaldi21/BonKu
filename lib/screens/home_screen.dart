@@ -29,15 +29,23 @@ class HomeScreen extends StatelessWidget {
     final trx = context.watch<TransaksiProvider>();
     final kategori = context.watch<KategoriProvider>();
 
+    Future<void> segarkan() async {
+      await Future.wait([
+        context.read<TransaksiProvider>().muat(),
+        context.read<KategoriProvider>().muat(),
+      ]);
+    }
+
     // Spinner layar penuh hanya untuk muat pertama; saat tarik-untuk-memuat-ulang
     // isi lama tetap tampil dan indikator tarik yang berputar.
-    if ((trx.status == LoadStatus.initial || trx.status == LoadStatus.loading) && trx.isEmpty) {
+    if ((trx.status == LoadStatus.initial || trx.status == LoadStatus.loading) &&
+        trx.items.isEmpty) {
       return const LoadingView(pesan: 'Memuat ringkasan...');
     }
     if (trx.status == LoadStatus.error) {
       return ErrorView(
         pesan: trx.errorMessage ?? 'Terjadi kesalahan.',
-        onRetry: trx.muat,
+        onRetry: segarkan,
       );
     }
     if (trx.isEmpty) {
@@ -47,6 +55,7 @@ class HomeScreen extends StatelessWidget {
         pesan: 'Catat pengeluaran pertamamu dengan scan struk atau isi manual.',
         labelAksi: 'Catat Resi Pertama',
         onAksi: onTambahPressed,
+        onRefresh: segarkan,
       );
     }
 
@@ -60,66 +69,61 @@ class HomeScreen extends StatelessWidget {
     final totalLalu = dataLalu.isEmpty ? null : Ringkasan.total(dataLalu);
 
     return RefreshIndicator(
-      onRefresh: () async {
-        await Future.wait([
-          context.read<TransaksiProvider>().muat(),
-          context.read<KategoriProvider>().muat(),
-        ]);
-      },
+      onRefresh: segarkan,
       child: CustomScrollView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
+        physics: const AlwaysScrollableScrollPhysics(),
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 16),
+                  _buildBalanceCard(theme, bulan, total, dataBulan.length, totalLalu, bulanLalu),
+                  const SizedBox(height: 24),
+                  _buildTopCategories(theme, kategori, perKategori, total),
+                  const SizedBox(height: 24),
+                  _buildMonthlyWrappedBanner(context, theme, bulan),
+                  const SizedBox(height: 32),
+                  _buildRecentReceiptsHeader(theme),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 16),
-                _buildBalanceCard(theme, bulan, total, dataBulan.length, totalLalu, bulanLalu),
-                const SizedBox(height: 24),
-                _buildTopCategories(theme, kategori, perKategori, total),
-                const SizedBox(height: 24),
-                _buildMonthlyWrappedBanner(context, theme, bulan),
-                const SizedBox(height: 32),
-                _buildRecentReceiptsHeader(theme),
-                const SizedBox(height: 16),
-              ],
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                  final t = terbaru[index];
+                  return TransaksiCard(
+                    transaksi: t,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => ResiDetailScreen(transaksiId: t.id)),
+                    ),
+                  );
+                },
+                childCount: terbaru.length,
+              ),
             ),
           ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          sliver: SliverList(
-            delegate: SliverChildBuilderDelegate(
-              (context, index) {
-                final t = terbaru[index];
-                return TransaksiCard(
-                  transaksi: t,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => ResiDetailScreen(transaksiId: t.id)),
-                  ),
-                );
-              },
-              childCount: terbaru.length,
-            ),
-          ),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 40)),
-      ],
+          const SliverToBoxAdapter(child: SizedBox(height: 40)),
+        ],
       ),
     );
   }
 
   Widget _buildBalanceCard(
-    ThemeData theme,
-    DateTime bulan,
-    int total,
-    int jumlah,
-    int? totalLalu,
-    DateTime bulanLalu,
-  ) {
+      ThemeData theme,
+      DateTime bulan,
+      int total,
+      int jumlah,
+      int? totalLalu,
+      DateTime bulanLalu,
+      ) {
     final cs = theme.colorScheme;
     final hsl = HSLColor.fromColor(cs.primary);
     final warnaAkhir = hsl.withLightness((hsl.lightness - 0.10).clamp(0.0, 1.0)).toColor();
@@ -218,11 +222,11 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildTopCategories(
-    ThemeData theme,
-    KategoriProvider kategori,
-    List<MapEntry<String, int>> data,
-    int total,
-  ) {
+      ThemeData theme,
+      KategoriProvider kategori,
+      List<MapEntry<String, int>> data,
+      int total,
+      ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -252,12 +256,12 @@ class HomeScreen extends StatelessWidget {
   }
 
   Widget _buildCategoryChip(
-    IconData icon,
-    String label,
-    String percentage,
-    Color color,
-    ThemeData theme,
-  ) {
+      IconData icon,
+      String label,
+      String percentage,
+      Color color,
+      ThemeData theme,
+      ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
       decoration: BoxDecoration(
