@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/pengguna.dart';
 import '../repositories/firestore_profil_repository.dart';
 import '../repositories/profil_repository.dart';
+import '../services/pengingat.dart';
 
 enum FrekuensiPengingat { harian, bulanan }
 
@@ -122,11 +123,18 @@ class PreferensiProvider extends ChangeNotifier {
     _notifDibaca.clear();
   }
 
+  void _jadwalkan([bool? aktif]) => Pengingat.atur(
+    aktif: aktif ?? _pengingatAktif,
+    harian: _frekuensi == FrekuensiPengingat.harian,
+    jam: _jam,
+  );
+
   String _k(String uid, String nama) => 'pref_${uid}_$nama';
 
   Future<void> _gantiPengguna(Pengguna? p) async {
     _setDefault();
     if (p == null) {
+      _jadwalkan(false); // keluar akun: hapus pengingat
       notifyListeners();
       return;
     }
@@ -165,6 +173,7 @@ class PreferensiProvider extends ChangeNotifier {
         ..clear()
         ..addAll(sp.getStringList(_k(uidSaatMuat, 'notif_dibaca')) ?? const <String>[]);
       notifyListeners();
+      _jadwalkan();
     } catch (_) {}
   }
 
@@ -203,6 +212,7 @@ class PreferensiProvider extends ChangeNotifier {
     if (aktif == _pengingatAktif) return;
     _pengingatAktif = aktif;
     notifyListeners();
+    _jadwalkan();
     _simpanLokal((sp, uid) => sp.setBool(_k(uid, 'pengingat'), aktif));
   }
 
@@ -210,6 +220,7 @@ class PreferensiProvider extends ChangeNotifier {
     _frekuensi = frekuensi;
     _jam = jam;
     notifyListeners();
+    _jadwalkan();
     _simpanLokal((sp, uid) async {
       await sp.setInt(_k(uid, 'frekuensi'), frekuensi.index);
       await sp.setInt(_k(uid, 'jam'), jam.hour * 60 + jam.minute);

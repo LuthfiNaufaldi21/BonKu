@@ -30,8 +30,13 @@ class ScanProvider extends ChangeNotifier {
     required String mimeType,
     required List<Kategori> kategori,
     bool paksaSimulasi = false,
-  }) {
+  }) async {
     final pemindai = (paksaSimulasi || _pakaiSimulasi) ? _simulasi : _asli;
-    return pemindai.pindai(gambar: gambar, mimeType: mimeType, kategori: kategori);
+    final sw = Stopwatch()..start();
+    try {
+      return await pemindai.pindai(gambar: gambar, mimeType: mimeType, kategori: kategori);
+    } finally {
+      debugPrint('[NFR-01] scan ${identical(pemindai, _asli) ? 'Gemini' : 'simulasi'}: ${sw.elapsedMilliseconds} ms');
+    }
   }
 }

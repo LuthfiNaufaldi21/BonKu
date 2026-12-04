@@ -21,13 +21,14 @@ Tugas kelompok **JD Team** — Mata Kuliah Pemrograman Mobile, Universitas Sumat
 - **Monthly Wrapped**: 7 slide interaktif (total, kategori teratas, transaksi terbesar, hari paling boros, perbandingan dengan bulan lalu, ringkasan).
 - **Akun**: daftar, masuk, lupa kata sandi, dan keluar (Firebase Authentication). Data tiap akun terpisah.
 - **Profil, pengingat, dan tema** (terang/gelap), serta notifikasi di dalam aplikasi yang dibentuk dari data nyata.
+- **Ekspor CSV** di Pengaturan: semua resi (satu baris per item) dibagikan sebagai file `bonku_resi.csv`.
 - **Mode demo** di Pengaturan: simulasi gagal, kosongkan data, pulihkan data contoh, dan pemindai simulasi.
 
 ## Teknologi
 
 - Flutter (Dart `^3.13.3`), state management **Provider**
 - Firebase: Authentication, Cloud Firestore, AI Logic (Gemini), App Check
-- `image_picker`, `shared_preferences`
+- `image_picker`, `shared_preferences`, `flutter_local_notifications`, `flutter_secure_storage`, `share_plus`
 
 ## Arsitektur
 
@@ -49,10 +50,10 @@ lib/
 ├── models/                   Transaksi, ItemTransaksi, Kategori, Pengguna, HasilScan
 ├── providers/                Auth, Transaksi, Kategori, Scan, Preferensi, Theme
 ├── repositories/             antarmuka + implementasi Firestore dan In-Memory
-├── services/                 pemindai struk (Gemini dan simulasi)
+├── services/                 pemindai struk (Gemini dan simulasi), pengingat, terima gambar Share
 ├── screens/                  layar aplikasi
 ├── widgets/                  komponen bersama (loading/kosong/gagal, dialog, kartu, grafik)
-├── utils/                    format, ringkasan data, pembuat ID
+├── utils/                    format, ringkasan data, pembuat ID, ekspor CSV
 └── data/seed_data.dart       kategori bawaan dan data contoh 12 bulan
 firestore.rules               aturan keamanan Firestore
 ```
@@ -75,7 +76,7 @@ Item disimpan di dalam dokumen transaksinya (array `items`) karena selalu dibaca
 | 1. Mencatat pengeluaran | Beranda, tombol +, Scan/Galeri/Manual, Form konfirmasi | Resi muncul di Beranda dan Semua Resi |
 | 2. Mengelola data | Semua Resi, Detail, Edit/Hapus, Kelola Kategori | Data dan statistik ikut berubah |
 | 3. Evaluasi bulanan | Statistik, Monthly Wrapped | Tren pengeluaran antarbulan terlihat |
-| 4. Preferensi | Profil, Edit Profil, Pengaturan | Pengingat dan tema tersimpan selama sesi |
+| 4. Preferensi | Profil, Edit Profil, Pengaturan | Profil di Firestore; pengingat dan tema tersimpan di perangkat |
 
 ## Cara menjalankan
 
@@ -126,27 +127,27 @@ flutter analyze
 flutter test
 ```
 
-Kondisi tampilan bisa diuji lewat Mode Demo: **Simulasi Gagal** (loading, gagal, Coba lagi), **Kosongkan Semua Resi** (tampilan kosong), dan **Pulihkan Data Awal**. Skenario uji lengkap akan ditambahkan di folder `test/`.
+Kondisi tampilan bisa diuji lewat Mode Demo: **Simulasi Gagal** (loading, gagal, Coba lagi), **Kosongkan Semua Resi** (tampilan kosong), dan **Pulihkan Data Awal**. Uji logika (model, ringkasan, CSV, `TransaksiProvider`) ada di `test/logic_test.dart`; jalankan dengan `flutter test`.
 
 ## Pemetaan terhadap SRS
 
 | Kebutuhan | Status |
 |---|---|
-| FR-01 Terima gambar lewat Share | Belum. Gambar resi digital bisa dipilih dari galeri sebagai pengganti |
+| FR-01 Terima gambar lewat Share | Selesai (Android): gambar dari aplikasi lain bisa dibagikan ke BonKu lewat menu Share |
 | FR-02 Scan struk dengan kamera | Selesai |
 | FR-03 Ekstraksi AI, kategori otomatis, abaikan non-pengeluaran | Selesai |
 | FR-04 Form konfirmasi sebelum simpan | Selesai |
 | FR-05 Monthly Wrapped dengan tren bulanan | Selesai |
-| FR-06 Pengingat terjadwal | Sebagian: pengaturan jadwal dan notifikasi di dalam aplikasi sudah ada; notifikasi sistem saat aplikasi tertutup belum |
-| NFR-01 Hasil scan dalam 5-7 detik | Belum diukur; bergantung pada model dan koneksi |
+| FR-06 Pengingat terjadwal | Selesai: notifikasi sistem harian atau akhir bulan (`flutter_local_notifications`), tetap muncul saat aplikasi ditutup; waktu bisa bergeser beberapa menit karena alarm tidak-tepat |
+| NFR-01 Hasil scan dalam 5-7 detik | Bergantung pada model dan koneksi; waktu tiap scan dicatat di log `[NFR-01]` (hasil uji: isi di sini) |
 | NFR-02 UI responsif, Dark Mode, hanya path gambar | Selesai |
-| NFR-03 Data transaksi terenkripsi lokal | Belum sesuai: data berada di Firestore dengan cache offline bawaan, tanpa enkripsi lokal tambahan |
+| NFR-03 Data transaksi terenkripsi lokal | Selesai: persistensi Firestore dimatikan; salinan resi untuk mode offline disimpan terenkripsi (`flutter_secure_storage`, Android Keystore) |
 
 Perbedaan dari rancangan awal: aplikasi memakai Flutter (bukan komponen Android native Activity/Service/BroadcastReceiver) dan Firestore (bukan Room/SQLite).
 
 ## Batasan yang diketahui
 
-- Gambar struk tidak diunggah. Path foto kamera bersifat sementara, sehingga pratinjau struk lama tidak dijamin muncul lagi.
-- Profil (nama, telepon, bio, foto) tersimpan di perangkat selama sesi dan belum masuk ke Firestore.
+- Gambar struk tidak diunggah (sesuai NFR-02). Path foto kamera bersifat sementara, sehingga pratinjau struk lama tidak dijamin muncul lagi.
+- Kategori butuh koneksi saat dimuat; resi tetap terbaca offline dari salinan terenkripsi.
 - Saat offline, penyimpanan menampilkan pesan koneksi setelah 10 detik; Firestore tetap mengirim perubahannya saat kembali online.
 - Kuota Gemini gratis bisa habis. Aplikasi menampilkan pesan dan menawarkan input manual atau hasil simulasi.

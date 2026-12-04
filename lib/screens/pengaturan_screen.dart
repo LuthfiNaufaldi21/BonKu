@@ -7,6 +7,7 @@ import '../providers/preferensi_provider.dart';
 import '../providers/scan_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaksi_provider.dart';
+import '../utils/ekspor_csv.dart';
 import '../widgets/dialogs.dart';
 import 'auth_screen.dart';
 import 'kategori_list_screen.dart';
@@ -16,14 +17,14 @@ class PengaturanScreen extends StatelessWidget {
 
   void _bantuan(BuildContext context) {
     Widget faq(String tanya, String jawab) => ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          shape: const Border(),
-          collapsedShape: const Border(),
-          title: Text(tanya, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
-          childrenPadding: const EdgeInsets.only(bottom: 12),
-          expandedAlignment: Alignment.centerLeft,
-          children: [Text(jawab, style: const TextStyle(fontSize: 13, height: 1.4))],
-        );
+      tilePadding: EdgeInsets.zero,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      title: Text(tanya, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+      childrenPadding: const EdgeInsets.only(bottom: 12),
+      expandedAlignment: Alignment.centerLeft,
+      children: [Text(jawab, style: const TextStyle(fontSize: 13, height: 1.4))],
+    );
 
     showModalBottomSheet<void>(
       context: context,
@@ -101,7 +102,7 @@ class PengaturanScreen extends StatelessWidget {
     if (!context.mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const AuthScreen()),
-      (route) => false,
+          (route) => false,
     );
   }
 
@@ -229,23 +230,17 @@ class PengaturanScreen extends StatelessWidget {
               context,
               judul: 'Privasi & Keamanan',
               pesan: 'Resi dan kategorimu disimpan di akunmu pada Cloud Firestore, dan aturan keamanan '
-                  'membatasi akses hanya untuk akunmu sendiri. Firestore juga menyimpan cache offline di '
-                  'perangkat tanpa enkripsi tambahan dari BonKu. '
+                  'membatasi akses hanya untuk akunmu sendiri. Salinan resi untuk mode offline disimpan '
+                  'terenkripsi di perangkat (Android Keystore). '
                   'Gambar struk tidak disimpan ke database; saat scan, foto dikirim sementara ke layanan Google Gemini untuk dibaca.',
             ),
           ),
           _buildSettingItem(
             theme,
             icon: Icons.cloud_done_rounded,
-            title: 'Cadangan Data',
-            subtitle: 'Tersimpan otomatis di akunmu',
-            onTap: () => tampilkanInfo(
-              context,
-              judul: 'Cadangan Data',
-              pesan: 'Setiap resi dan kategori otomatis tersimpan di akunmu (cloud), jadi tidak ada '
-                  'langkah pencadangan manual. Saat offline, perubahan dikirim ketika koneksi kembali. '
-                  'Ekspor ke file belum tersedia.',
-            ),
+            title: 'Ekspor Data (CSV)',
+            subtitle: 'Data otomatis tersimpan di akunmu; ketuk untuk ekspor',
+            onTap: () => bagikanCsv(trx.items, kategori.items),
           ),
           if (pref.modeDemo) ...[
             const SizedBox(height: 24),
@@ -333,14 +328,14 @@ class PengaturanScreen extends StatelessWidget {
   }
 
   Widget _buildSettingItem(
-    ThemeData theme, {
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    Color? iconColor,
-    VoidCallback? onTap,
-    Widget? trailing,
-  }) {
+      ThemeData theme, {
+        required IconData icon,
+        required String title,
+        required String subtitle,
+        Color? iconColor,
+        VoidCallback? onTap,
+        Widget? trailing,
+      }) {
     final warna = iconColor ?? theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

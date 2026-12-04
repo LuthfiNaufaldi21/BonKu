@@ -1,5 +1,5 @@
 name: bonku_app
-description: "A new Flutter project."
+description: "BonKu: pencatat pengeluaran otomatis dengan scan struk berbasis AI."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -24,7 +24,10 @@ dependencies:
   firebase_app_check: ^0.5.1
   permission_handler: 12.0.1
   camera: ^0.12.2
-
+  flutter_local_notifications: 22.3.3
+  timezone: ^0.11.2
+  flutter_secure_storage: ^11.2.0
+  share_plus: ^13.3.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -34,7 +37,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-  - assets/logo/
+    - assets/logo/
 
 flutter_launcher_icons:
   android: true
