@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'firebase_options.dart';
 import 'providers/auth_provider.dart';
@@ -39,6 +40,13 @@ Future<void> _aktifkanAppCheck() async {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Pilihan tema dibaca sebelum aplikasi tampil, agar splash tidak berkedip.
+  bool? awalGelap;
+  try {
+    awalGelap = (await SharedPreferences.getInstance()).getBool('isDarkMode');
+  } catch (_) {}
+
   ShareIntake.instance.mulai();
   try {
     await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
@@ -61,7 +69,7 @@ Future<void> main() async {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider(awalGelap: awalGelap)),
         ChangeNotifierProvider(create: (_) => AuthProvider(FirebaseAuthRepository())),
         ChangeNotifierProxyProvider<AuthProvider, PreferensiProvider>(
           create: (_) => PreferensiProvider(),
