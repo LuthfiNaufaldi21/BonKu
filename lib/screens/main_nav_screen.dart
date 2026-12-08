@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/seed_data.dart';
 import '../models/transaksi.dart';
+import '../providers/auth_provider.dart';
 import '../providers/preferensi_provider.dart';
 import '../providers/transaksi_provider.dart';
+import '../services/pengingat.dart';
 import '../services/share_intake.dart';
+import '../utils/helpers.dart';
 import '../widgets/state_views.dart';
 import 'confirmation_screen.dart';
 import 'home_screen.dart';
@@ -15,6 +19,11 @@ import 'scan_screen.dart';
 import 'semua_resi_screen.dart';
 import 'statistik_screen.dart';
 
+/// Jumlah resi yang masih punya item di Lain-lain; -1 jika data belum siap.
+int _hitungLainLain(TransaksiProvider t) => t.status == LoadStatus.success
+    ? t.items.where((x) => x.items.any((i) => i.kategoriId == SeedData.katLain)).length
+    : -1;
+
 class MainNavScreen extends StatefulWidget {
   const MainNavScreen({super.key});
 
@@ -24,18 +33,40 @@ class MainNavScreen extends StatefulWidget {
 
 class _MainNavScreenState extends State<MainNavScreen> {
   int _currentIndex = 0;
+  int? _lainTerakhir;
+  bool _otomatisDibatalkan = false;
 
   @override
   void initState() {
     super.initState();
     ShareIntake.instance.tertunda.addListener(_periksaKiriman);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _periksaKiriman());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _periksaKiriman();
+      if (mounted && context.read<AuthProvider>().sudahMasuk) Pengingat.jadwalkanWrapped();
+    });
   }
 
   @override
   void dispose() {
     ShareIntake.instance.tertunda.removeListener(_periksaKiriman);
     super.dispose();
+  }
+
+  /// Notifikasi otomatis: pengingat Lain-lain mengikuti jumlah resi terbaru,
+  /// dan semuanya dibatalkan saat pengguna keluar akun atau akunnya dihapus.
+  void _aturPengingatOtomatis(bool masuk, int lain) {
+    if (!masuk) {
+      if (!_otomatisDibatalkan) {
+        _otomatisDibatalkan = true;
+        _lainTerakhir = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => Pengingat.batalkanOtomatis());
+      }
+      return;
+    }
+    _otomatisDibatalkan = false;
+    if (lain < 0 || lain == _lainTerakhir) return;
+    _lainTerakhir = lain;
+    WidgetsBinding.instance.addPostFrameCallback((_) => Pengingat.aturLainLain(lain));
   }
 
   void _periksaKiriman() {
@@ -127,7 +158,11 @@ class _MainNavScreenState extends State<MainNavScreen> {
     final colorScheme = theme.colorScheme;
     final pref = context.watch<PreferensiProvider>();
     final offline = context.select<TransaksiProvider, bool>((t) => t.offline);
+    final masuk = context.select<AuthProvider, bool>((a) => a.sudahMasuk);
+    final lain = context.select<TransaksiProvider, int>(_hitungLainLain);
     final pendek = MediaQuery.sizeOf(context).height < 500;
+
+    _aturPengingatOtomatis(masuk, lain);
 
     return Scaffold(
       backgroundColor: colorScheme.surface,

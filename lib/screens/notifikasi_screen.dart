@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../data/seed_data.dart';
 import '../providers/kategori_provider.dart';
 import '../providers/preferensi_provider.dart';
 import '../providers/transaksi_provider.dart';
 import '../utils/format.dart';
 import '../utils/helpers.dart';
 import '../utils/ringkasan.dart';
+import '../utils/wrapped_jadwal.dart';
 import '../widgets/state_views.dart';
 import 'monthly_wrapped_screen.dart';
 import 'resi_detail_screen.dart';
@@ -40,12 +42,45 @@ class NotifikasiScreen extends StatefulWidget {
 
 class _NotifikasiScreenState extends State<NotifikasiScreen> {
   List<_Notif> _susun(
-    BuildContext context,
-    PreferensiProvider pref,
-    TransaksiProvider trx,
-    KategoriProvider kategori,
-  ) {
+      BuildContext context,
+      PreferensiProvider pref,
+      TransaksiProvider trx,
+      KategoriProvider kategori,
+      ) {
     final daftar = <_Notif>[];
+
+    // Wrapped hanya muncul saat tersedia (akhir bulan sampai tanggal 5).
+    final bulanWrapped = WrappedJadwal.bulanSiap(trx.items, DateTime.now());
+    if (bulanWrapped != null) {
+      final tutup = DateTime(bulanWrapped.year, bulanWrapped.month + 1, WrappedJadwal.hariTutup);
+      daftar.add(_Notif(
+        id: 'wrapped-${bulanWrapped.year}-${bulanWrapped.month}',
+        judul: 'Monthly Wrapped ${Format.bulanTahun(bulanWrapped)} Siap 🎉',
+        isi: 'Lihat ke mana uangmu pergi bulan ini. Ketuk untuk membukanya.',
+        waktu: 'Tersedia sampai ${Format.tanggalPanjang(tutup)}',
+        ikon: Icons.insights_rounded,
+        warna: Colors.deepPurple,
+        aksi: () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => MonthlyWrappedScreen(bulan: bulanWrapped)),
+        ),
+      ));
+    }
+
+    final jumlahLain = trx.items
+        .where((t) => t.items.any((i) => i.kategoriId == SeedData.katLain))
+        .length;
+    if (jumlahLain > 0) {
+      daftar.add(_Notif(
+        id: 'lain-$jumlahLain',
+        judul: 'Rapikan kategori resimu',
+        isi: '$jumlahLain resi masih di kategori Lain-lain. Buka Semua Resi, pilih filter kategori '
+            'Lain-lain, lalu ubah kategorinya agar statistikmu akurat.',
+        waktu: 'Pengingat harian pukul ${Format.jam(DateTime(2000, 1, 1, 12, 30))}',
+        ikon: Icons.category_rounded,
+        warna: Colors.blueGrey,
+      ));
+    }
 
     if (pref.pengingatAktif) {
       final harian = pref.frekuensi == FrekuensiPengingat.harian;
@@ -63,20 +98,6 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
     if (bulan != null) {
       final dataBulan = Ringkasan.pada(trx.items, bulan);
       final total = Ringkasan.total(dataBulan);
-
-      daftar.add(_Notif(
-        id: 'wrapped-${bulan.year}-${bulan.month}',
-        judul: 'Monthly Wrapped ${Format.bulanTahun(bulan)} Siap 🎉',
-        isi: 'Evaluasi tren pengeluaranmu sudah bisa dilihat. Ketuk untuk membukanya.',
-        waktu: Format.bulanTahun(bulan),
-        ikon: Icons.insights_rounded,
-        warna: Colors.deepPurple,
-        aksi: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => MonthlyWrappedScreen(bulan: bulan)),
-        ),
-      ));
-
       final perKategori = Ringkasan.totalPerKategori(dataBulan);
       if (perKategori.isNotEmpty && total > 0) {
         final top = perKategori.first;
@@ -133,10 +154,10 @@ class _NotifikasiScreenState extends State<NotifikasiScreen> {
       daftar = _susun(context, pref, trx, kategori);
       body = daftar.isEmpty
           ? const EmptyView(
-              icon: Icons.notifications_off_rounded,
-              judul: 'Belum ada notifikasi',
-              pesan: 'Aktifkan pengingat di Pengaturan atau catat pengeluaran pertamamu.',
-            )
+        icon: Icons.notifications_off_rounded,
+        judul: 'Belum ada notifikasi',
+        pesan: 'Aktifkan pengingat di Pengaturan atau catat pengeluaran pertamamu.',
+      )
           : _buildList(cs, pref, daftar);
     }
 

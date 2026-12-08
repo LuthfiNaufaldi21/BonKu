@@ -8,14 +8,9 @@ import 'package:flutter/foundation.dart';
 import '../data/seed_data.dart';
 import '../models/hasil_scan.dart';
 import '../models/kategori.dart';
+import '../utils/tebak_kategori.dart';
 import 'receipt_scanner.dart';
 
-/// Membaca struk dengan Gemini lewat Firebase AI Logic (Gemini Developer API).
-/// Kunci API tidak ada di aplikasi; permintaan lewat proxy proyek Firebase.
-///
-/// Model Gemini 2.5 sudah dipensiunkan (Oktober 2026), jadi dicoba model-model
-/// yang lebih baru secara berurutan. Model pertama yang berhasil diingat dan
-/// dipakai seterusnya. Ubah daftar ini jika ketersediaan model berubah.
 class GeminiReceiptScanner implements ReceiptScanner {
   GeminiReceiptScanner({List<String>? kandidatModel})
       : _kandidat = kandidatModel ?? kandidatBawaan;
@@ -121,14 +116,20 @@ Kamu adalah pembaca struk belanja dan bukti pembayaran digital (kasir, m-banking
 Dari gambar, ekstrak data pengeluaran dan balas HANYA dengan JSON berbentuk:
 {"toko": string, "tanggal": "YYYY-MM-DD" atau null, "jam": "HH:mm" atau null, "items": [{"nama": string, "harga": integer, "kategori": string}]}
 
-Aturan:
+Aturan data:
 - "harga" adalah subtotal item dalam Rupiah, bilangan bulat tanpa titik, koma, atau simbol (contoh: 25000).
 - Satu baris per barang atau jasa. Jika hanya ada total tanpa rincian (mis. bukti transfer atau e-wallet), buat satu item yang menggambarkan transaksinya dengan harga sama dengan total.
 - Abaikan baris Total, Subtotal keseluruhan, Tunai, Kembalian, dan Pembulatan.
-- Abaikan aktivitas yang bukan pengeluaran: Tarik Tunai, Top-Up atau isi saldo, dan transfer ke rekening sendiri.
-- "kategori" harus salah satu dari daftar ini, persis sama penulisannya: ${namaKategori.join(', ')}.
-- Jika konteks barang tidak jelas, pakai kategori "$namaLain".
+- Abaikan yang bukan pengeluaran: Tarik Tunai, isi saldo e-wallet atau rekening, dan transfer ke rekening sendiri. Pembelian top up game, voucher, atau pulsa ADALAH pengeluaran dan harus dibaca.
+- "nama" ditulis jelas dan spesifik, sertakan produk atau tujuannya (contoh: "Top Up Mobile Legends 86 Diamond", bukan "Top Up").
+- Biaya admin atau layanan ditulis sebagai item terpisah bernama "Biaya Admin" dengan kategori yang sama dengan transaksi utamanya.
 - Jika gambar bukan struk atau tidak terbaca, kembalikan {"toko": "", "tanggal": null, "jam": null, "items": []}.
+
+Aturan kategori:
+- "kategori" harus salah satu dari daftar ini, persis sama penulisannya: ${namaKategori.join(', ')}.
+- Pilih kategori yang PALING dekat maknanya. Pakai "$namaLain" hanya jika benar-benar tidak ada yang cocok.
+- Untuk bukti pembayaran digital (GoPay, OVO, DANA, ShopeePay, m-banking, marketplace), tentukan kategori dari TUJUAN atau PRODUK transaksinya, bukan dari nama aplikasinya.
+- Panduan: top up game, voucher game, langganan streaming, tiket bioskop atau konser = hiburan. Makanan, minuman, dan belanja harian = konsumsi. Ojek online, bensin, parkir, tol, tiket kereta atau pesawat = transportasi. Buku, kursus, alat tulis, UKT = edukasi. Obat, vitamin, dokter, apotek = kesehatan. Cocokkan dengan nama kategori yang paling mirip dari daftar di atas.
 ''';
 
   HasilScan _urai(String mentah, List<Kategori> kategori, String model) {
@@ -153,7 +154,11 @@ Aturan:
       );
     }
 
+    var toko = (data['toko'] ?? '').toString().trim();
+    if (toko.length > 50) toko = toko.substring(0, 50).trimRight();
+
     final peta = {for (final k in kategori) k.nama.toLowerCase().trim(): k.id};
+    final idAda = {for (final k in kategori) k.id};
     String idKategori(Object? nama) =>
         peta[(nama ?? '').toString().toLowerCase().trim()] ?? SeedData.katLain;
 
@@ -165,7 +170,13 @@ Aturan:
       if (items.length >= _maksItem) break;
       if (nama.isEmpty || harga == null || harga <= 0 || harga > _maksHarga) continue;
       if (nama.length > 40) nama = nama.substring(0, 40).trimRight();
-      items.add(ItemScan(nama: nama, kategoriId: idKategori(r['kategori']), harga: harga));
+
+      var id = idKategori(r['kategori']);
+      // Jaring pengaman: kalau AI menjawab Lain-lain, coba tebak dari kata kunci.
+      if (id == SeedData.katLain) {
+        id = TebakKategori.tebak('$nama $toko', idAda) ?? id;
+      }
+      items.add(ItemScan(nama: nama, kategoriId: id, harga: harga));
     }
 
     if (items.isEmpty) {
@@ -174,9 +185,6 @@ Aturan:
         detail: 'Daftar item kosong dari $model. Respons: ${_potong(teks, 200)}',
       );
     }
-
-    var toko = (data['toko'] ?? '').toString().trim();
-    if (toko.length > 50) toko = toko.substring(0, 50).trimRight();
 
     DateTime? tanggal;
     final tgl = (data['tanggal'] ?? '').toString().trim();

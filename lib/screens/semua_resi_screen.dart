@@ -24,6 +24,7 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
   final _searchController = TextEditingController();
   String _query = '';
   SumberResi? _sumber; // null = semua sumber
+  String? _kategoriId; // null = semua kategori
 
   @override
   void dispose() {
@@ -31,12 +32,31 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
     super.dispose();
   }
 
-  /// Filter gabungan: sumber + kata kunci (toko, nama item, atau nominal).
+  /// Galeri dan Share dijadikan satu pilihan.
+  static String _labelSumber(SumberResi s) =>
+      s == SumberResi.share ? 'Galeri/Share' : Format.labelSumber(s);
+
+  bool get _adaFilter => _sumber != null || _kategoriId != null || _query.trim().isNotEmpty;
+
+  /// Jumlah resi per kategori di antara resi bersumber [sumber] (null = semua).
+  Map<String, int> _hitungKategori(List<Transaksi> data, SumberResi? sumber) {
+    final hasil = <String, int>{};
+    for (final t in data) {
+      if (sumber != null && t.sumber != sumber) continue;
+      for (final id in t.items.map((i) => i.kategoriId).toSet()) {
+        hasil[id] = (hasil[id] ?? 0) + 1;
+      }
+    }
+    return hasil;
+  }
+
+  /// Filter gabungan: sumber + kategori + kata kunci (toko, nama item, atau nominal).
   List<Transaksi> _filter(List<Transaksi> data) {
     final q = _query.trim().toLowerCase();
     final angka = q.replaceAll(RegExp(r'[^0-9]'), '');
     return data.where((t) {
       if (_sumber != null && t.sumber != _sumber) return false;
+      if (_kategoriId != null && !t.items.any((i) => i.kategoriId == _kategoriId)) return false;
       if (q.isEmpty) return true;
       return t.toko.toLowerCase().contains(q) ||
           t.items.any((i) => i.nama.toLowerCase().contains(q)) ||
@@ -44,11 +64,22 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
     }).toList();
   }
 
+  void _pilihSumber(SumberResi? s, List<Transaksi> semua) {
+    setState(() {
+      _sumber = s;
+      // Kategori dipertahankan hanya jika masih ada di sumber yang baru.
+      if (_kategoriId != null && !_hitungKategori(semua, s).containsKey(_kategoriId)) {
+        _kategoriId = null;
+      }
+    });
+  }
+
   void _resetFilter() {
     _searchController.clear();
     setState(() {
       _query = '';
       _sumber = null;
+      _kategoriId = null;
     });
   }
 
@@ -64,6 +95,7 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final trx = context.watch<TransaksiProvider>();
+    final kategori = context.watch<KategoriProvider>();
 
     // Seluruh halaman (judul, pencarian, filter, daftar) satu area gulir,
     // sehingga tidak overflow di layar pendek / landscape.
@@ -98,8 +130,10 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
                       ),
                       const SizedBox(height: 16),
                       _buildSearchBar(theme),
-                      const SizedBox(height: 12),
-                      _buildSumberChips(),
+                      if (trx.items.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        _buildFilter(theme, trx.items, kategori),
+                      ],
                     ],
                   ),
                 ),
@@ -214,24 +248,92 @@ class _SemuaResiScreenState extends State<SemuaResiScreen> {
     );
   }
 
-  Widget _buildSumberChips() {
-    Widget chip(String label, SumberResi? nilai) => Padding(
+  /// Dua baris: pilih Sumber dulu, lalu Kategori (hanya yang ada di sumber itu).
+  Widget _buildFilter(ThemeData theme, List<Transaksi> semua, KategoriProvider kategori) {
+    final cs = theme.colorScheme;
+
+    Widget baris(String label, List<Widget> chip, {Widget? aksi}) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 32,
+          child: Row(
+            children: [
+              Text(
+                label,
+                style: TextStyle(
+                  color: cs.onSurfaceVariant,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              ?aksi,
+            ],
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: chip),
+        ),
+      ],
+    );
+
+    Widget chipSumber(String label, SumberResi? nilai) => Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ChoiceChip(
         label: Text(label),
         selected: _sumber == nilai,
-        onSelected: (_) => setState(() => _sumber = nilai),
+        onSelected: (_) => _pilihSumber(nilai, semua),
       ),
     );
 
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          chip('Semua', null),
-          for (final s in SumberResi.values) chip(Format.labelSumber(s), s),
-        ],
+    final hitung = _hitungKategori(semua, _sumber);
+    final jumlahResi = _sumber == null ? semua.length : semua.where((t) => t.sumber == _sumber).length;
+
+    Widget chipKategori(String? id, String label, int jumlah, {Color? warna}) => Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: ChoiceChip(
+        avatar: id == null ? null : Icon(Format.ikonKategori(id), size: 16, color: warna),
+        label: Text('$label · $jumlah'),
+        showCheckmark: false,
+        selected: _kategoriId == id,
+        onSelected: (_) => setState(() => _kategoriId = id),
       ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        baris(
+          'Sumber',
+          [
+            chipSumber('Semua', null),
+            for (final s in SumberResi.values) chipSumber(_labelSumber(s), s),
+          ],
+          aksi: _adaFilter
+              ? TextButton.icon(
+            onPressed: _resetFilter,
+            icon: const Icon(Icons.restart_alt_rounded, size: 16),
+            label: const Text('Reset', style: TextStyle(fontSize: 12)),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+          )
+              : null,
+        ),
+        if (hitung.isNotEmpty)
+          baris(
+            'Kategori',
+            [
+              chipKategori(null, 'Semua', jumlahResi),
+              for (final k in kategori.items)
+                if (hitung.containsKey(k.id))
+                  chipKategori(k.id, k.nama, hitung[k.id]!, warna: Color(k.warna)),
+            ],
+          ),
+      ],
     );
   }
 }

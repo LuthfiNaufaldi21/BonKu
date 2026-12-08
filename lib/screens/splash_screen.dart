@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,52 +13,30 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
-  Timer? _navigationTimer;
-
   @override
   void initState() {
     super.initState();
-    _navigationTimer = Timer(const Duration(seconds: 2), () {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final pengguna = context.read<AuthProvider>().pengguna;
+      final masuk = context.read<AuthProvider>().pengguna != null;
+      final tujuan = masuk ? const MainNavScreen() : const AuthScreen();
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(
-          builder: (context) => pengguna != null ? const MainNavScreen() : const AuthScreen(),
+        PageRouteBuilder<void>(
+          pageBuilder: (context, animation, secondary) => tujuan,
+          transitionsBuilder: (context, animation, secondary, child) =>
+              FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 250),
         ),
       );
     });
   }
 
   @override
-  void dispose() {
-    _navigationTimer?.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Image.asset(
-              'assets/logo/logo.png',
-              width: 96,
-              height: 96,
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'BonKu',
-              style: TextStyle(
-                fontSize: 40,
-                fontWeight: FontWeight.bold,
-                letterSpacing: 2,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ],
-        ),
+    return ColoredBox(
+      color: const Color(0xFF00897B),
+      child: Center(
+        child: Image.asset('assets/logo/app_icon_foreground.png', width: 192, height: 192),
       ),
     );
   }

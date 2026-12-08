@@ -360,6 +360,8 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
 
   Widget _buildForm(KategoriProvider kategori, {bool barDiDalam = false, bool menyimpan = false}) {
     final cs = Theme.of(context).colorScheme;
+    final jumlahLain =
+    _hasilScan ? _aktif.where((i) => i.kategoriId == SeedData.katLain).length : 0;
 
     return Form(
       key: _formKey,
@@ -370,43 +372,51 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
         children: [
           if (_hasilScan) ...[
             Container(
-              height: 160,
-              width: double.infinity,
-              margin: const EdgeInsets.only(top: 16),
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                color: cs.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: widget.hasilScan?.gambar != null
-                  ? Image.memory(widget.hasilScan!.gambar!, fit: BoxFit.contain)
-                  : Center(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.image, size: 40, color: cs.onSurfaceVariant),
-                    Text('Tidak ada pratinjau', style: TextStyle(color: cs.onSurfaceVariant)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: cs.tertiaryContainer.withValues(alpha: 0.5),
+                color: cs.errorContainer.withValues(alpha: 0.55),
                 borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: cs.error.withValues(alpha: 0.35)),
               ),
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.auto_awesome_rounded, size: 20, color: cs.tertiary),
+                  Icon(Icons.warning_amber_rounded, size: 22, color: cs.error),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(
-                      widget.hasilScan?.simulasi == true
-                          ? 'Hasil simulasi (bukan dari struk asli). Periksa dan sesuaikan sebelum menyimpan.'
-                          : 'Dibaca oleh AI. Periksa dan sesuaikan sebelum menyimpan.',
-                      style: const TextStyle(fontSize: 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.hasilScan?.simulasi == true
+                              ? 'Hasil simulasi, bukan dari struk asli'
+                              : 'Periksa dulu sebelum menyimpan',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                            color: cs.onErrorContainer,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          widget.hasilScan?.simulasi == true
+                              ? 'Isinya hanya contoh. Sesuaikan sebelum menyimpan.'
+                              : 'AI bisa salah membaca nama barang, harga, tanggal, atau kategori. '
+                              'Cocokkan setiap baris dengan struk aslimu.',
+                          style: TextStyle(fontSize: 12, height: 1.35, color: cs.onErrorContainer),
+                        ),
+                        if (jumlahLain > 0) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            '$jumlahLain item masih di "Lain-lain". Pilih kategori yang sesuai bila perlu.',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: cs.onErrorContainer,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ],

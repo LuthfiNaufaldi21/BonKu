@@ -7,10 +7,11 @@ import '../providers/transaksi_provider.dart';
 import '../utils/format.dart';
 import '../utils/helpers.dart';
 import '../utils/ringkasan.dart';
+import '../utils/wrapped_jadwal.dart';
+import '../widgets/banner_wrapped.dart';
 import '../widgets/grafik_bulanan.dart';
 import '../widgets/state_views.dart';
 import '../widgets/transaksi_card.dart';
-import 'monthly_wrapped_screen.dart';
 import 'resi_detail_screen.dart';
 
 class StatistikScreen extends StatefulWidget {
@@ -21,12 +22,10 @@ class StatistikScreen extends StatefulWidget {
 }
 
 class _StatistikScreenState extends State<StatistikScreen> {
-  DateTime? _dipilih; // bulan yang sedang dilihat; null = bulan terbaru
-  bool _garis = false; // false = batang, true = garis
-  int? _rentang = 6; // jumlah bulan terakhir; null = semua
+  DateTime? _dipilih;
+  bool _garis = false;
+  int? _rentang = 6;
 
-  /// Deret bulan tanpa celah, dari bulan transaksi pertama sampai terakhir.
-  /// Bulan tanpa transaksi tetap muncul (bernilai 0).
   List<DateTime> _deretBulan(List<Transaksi> semua) {
     final ada = Ringkasan.daftarBulan(semua);
     if (ada.isEmpty) return [];
@@ -102,12 +101,15 @@ class _StatistikScreenState extends State<StatistikScreen> {
     );
     final perKategori = Ringkasan.totalPerKategori(dataBulan);
     final terbesar = [...dataBulan]..sort((a, b) => b.total.compareTo(a.total));
+    final bulanWrapped = WrappedJadwal.bulanSiap(semua, DateTime.now());
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: [
-        _buildWrappedCard(context, theme, bulan),
-        const SizedBox(height: 24),
+        if (bulanWrapped != null) ...[
+          BannerWrapped(bulan: bulanWrapped),
+          const SizedBox(height: 24),
+        ],
         Text(
           'Grafik Bulanan',
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
@@ -117,7 +119,7 @@ class _StatistikScreenState extends State<StatistikScreen> {
         const SizedBox(height: 8),
         Text(
           '${jendela.length} bulan • ${_ringkasBulan(jendela.first)} – ${_ringkasBulan(jendela.last)}'
-          '${jendela.length > 6 ? ' • geser untuk melihat bulan lain' : ''}',
+              '${jendela.length > 6 ? ' • geser untuk melihat bulan lain' : ''}',
           style: TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12),
         ),
         const SizedBox(height: 12),
@@ -221,67 +223,6 @@ class _StatistikScreenState extends State<StatistikScreen> {
     );
   }
 
-  Widget _buildWrappedCard(BuildContext context, ThemeData theme, DateTime bulan) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.deepPurple, Colors.purpleAccent],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.deepPurple.withValues(alpha: 0.3),
-            blurRadius: 15,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.auto_awesome, color: Colors.yellowAccent, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                'Monthly Wrapped Siap!',
-                style: theme.textTheme.titleSmall?.copyWith(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Evaluasi tren pengeluaran ${Format.bulanTahun(bulan)} secara interaktif.',
-            style: const TextStyle(color: Colors.white70, fontSize: 13),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => MonthlyWrappedScreen(bulan: bulan)),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.white,
-              foregroundColor: Colors.deepPurple,
-              elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Lihat Analisis', style: TextStyle(fontWeight: FontWeight.bold)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildTotalBulan(ThemeData theme, DateTime bulan, int total, int sebelumnya, int jumlah) {
     final cs = theme.colorScheme;
     Widget banding;
@@ -346,12 +287,12 @@ class _StatistikScreenState extends State<StatistikScreen> {
   }
 
   Widget _buildKategoriRow(
-    ThemeData theme,
-    KategoriProvider kategori,
-    String kategoriId,
-    int nilai,
-    int total,
-  ) {
+      ThemeData theme,
+      KategoriProvider kategori,
+      String kategoriId,
+      int nilai,
+      int total,
+      ) {
     final cs = theme.colorScheme;
     final warna = Color(kategori.byId(kategoriId)?.warna ?? 0xFF757575);
     final fraksi = total == 0 ? 0.0 : nilai / total;

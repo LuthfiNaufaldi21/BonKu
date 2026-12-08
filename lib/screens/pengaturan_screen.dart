@@ -10,6 +10,8 @@ import '../providers/transaksi_provider.dart';
 import '../utils/ekspor_csv.dart';
 import '../utils/format.dart';
 import '../utils/ringkasan.dart';
+import '../services/pengingat.dart';
+import 'monthly_wrapped_screen.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/hapus_akun_dialog.dart';
 import 'auth_screen.dart';
@@ -322,6 +324,8 @@ class PengaturanScreen extends StatelessWidget {
                   'Gambar struk tidak disimpan ke database BonKu; saat scan, foto dikirim sementara ke '
                   'layanan Google Gemini untuk dibaca, dan pemrosesannya mengikuti kebijakan Google. '
                   'BonKu tidak menampilkan iklan dan tidak memakai layanan analitik atau pelacakan. '
+                  'Pengelola proyek secara teknis dapat mengakses data di server untuk pemeliharaan, '
+                  'tetapi data pengguna tidak dibuka tanpa keperluan. '
                   'Kamu bisa menghapus akun beserta seluruh datamu kapan saja lewat menu Hapus Akun.',
             ),
           ),
@@ -369,6 +373,40 @@ class PengaturanScreen extends StatelessWidget {
                 onChanged: scan.setPakaiSimulasi,
                 activeThumbColor: theme.colorScheme.primary,
               ),
+            ),
+            _buildSettingItem(
+              theme,
+              icon: Icons.insights_rounded,
+              title: 'Lihat Monthly Wrapped',
+              subtitle: 'Pratinjau bulan terbaru (aslinya hanya muncul di akhir bulan)',
+              onTap: () {
+                final bulan = Ringkasan.bulanTerbaru(trx.items);
+                if (bulan == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Belum ada resi untuk dibuatkan Wrapped.')),
+                  );
+                  return;
+                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => MonthlyWrappedScreen(bulan: bulan)),
+                );
+              },
+            ),
+            _buildSettingItem(
+              theme,
+              icon: Icons.notifications_active_outlined,
+              title: 'Uji Notifikasi Otomatis',
+              subtitle: 'Kirim contoh notifikasi Wrapped dan Lain-lain sekarang',
+              onTap: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final ok = await Pengingat.uji();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(ok ? 'Notifikasi uji dikirim.' : 'Izin notifikasi belum diberikan.'),
+                  ),
+                );
+              },
             ),
             _buildSettingItem(
               theme,
