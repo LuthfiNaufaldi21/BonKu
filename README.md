@@ -139,7 +139,7 @@ Kondisi tampilan bisa diuji lewat Mode Demo: **Simulasi Gagal** (loading, gagal,
 | FR-04 Form konfirmasi sebelum simpan | Selesai |
 | FR-05 Monthly Wrapped dengan tren bulanan | Selesai |
 | FR-06 Pengingat terjadwal | Selesai: notifikasi sistem harian atau akhir bulan (`flutter_local_notifications`), tetap muncul saat aplikasi ditutup; waktu bisa bergeser beberapa menit karena alarm tidak-tepat |
-| NFR-01 Hasil scan dalam 5-7 detik | Bergantung pada model dan koneksi; waktu tiap scan dicatat di log `[NFR-01]` (hasil uji: isi di sini) |
+| NFR-01 Hasil scan dalam 5-7 detik | Bergantung pada model dan koneksi; waktu tiap scan dicatat di log `[NFR-01]` (hasil uji: 5-15 detik) |
 | NFR-02 UI responsif, Dark Mode, hanya path gambar | Selesai |
 | NFR-03 Data transaksi terenkripsi lokal | Selesai: persistensi Firestore dimatikan; salinan resi untuk mode offline disimpan terenkripsi (`flutter_secure_storage`, Android Keystore) |
 
