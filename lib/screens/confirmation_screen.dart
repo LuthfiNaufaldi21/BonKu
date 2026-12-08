@@ -28,8 +28,6 @@ class _ItemForm {
   final TextEditingController hargaC;
   String? kategoriId;
 
-  /// Item yang dihapus tidak dibuang dari daftar, hanya ditandai, supaya bisa
-  /// diurungkan. Item terhapus tidak ikut total, validasi, maupun penyimpanan.
   bool terhapus = false;
 
   int get harga => RupiahInputFormatter.parse(hargaC.text) ?? 0;
@@ -362,6 +360,7 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
     final cs = Theme.of(context).colorScheme;
     final jumlahLain =
     _hasilScan ? _aktif.where((i) => i.kategoriId == SeedData.katLain).length : 0;
+    final simulasi = widget.hasilScan?.simulasi == true;
 
     return Form(
       key: _formKey,
@@ -372,56 +371,92 @@ class _ConfirmationScreenState extends State<ConfirmationScreen> {
         children: [
           if (_hasilScan) ...[
             Container(
+              height: 160,
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 16),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: widget.hasilScan?.gambar != null
+                  ? Image.memory(widget.hasilScan!.gambar!, fit: BoxFit.contain)
+                  : Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.image, size: 40, color: cs.onSurfaceVariant),
+                    Text('Tidak ada pratinjau', style: TextStyle(color: cs.onSurfaceVariant)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: cs.errorContainer.withValues(alpha: 0.55),
+                color: cs.errorContainer.withValues(alpha: 0.45),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: cs.error.withValues(alpha: 0.35)),
+                border: Border.all(color: cs.error.withValues(alpha: 0.3)),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(Icons.warning_amber_rounded, size: 22, color: cs.error),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: Icon(Icons.warning_amber_rounded, size: 20, color: cs.error),
+                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          widget.hasilScan?.simulasi == true
-                              ? 'Hasil simulasi, bukan dari struk asli'
-                              : 'Periksa dulu sebelum menyimpan',
+                          simulasi ? 'Hasil simulasi, bukan dari struk asli' : 'Periksa dulu sebelum menyimpan',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
                             color: cs.onErrorContainer,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         Text(
-                          widget.hasilScan?.simulasi == true
+                          simulasi
                               ? 'Isinya hanya contoh. Sesuaikan sebelum menyimpan.'
                               : 'AI bisa salah membaca nama barang, harga, tanggal, atau kategori. '
                               'Cocokkan setiap baris dengan struk aslimu.',
                           style: TextStyle(fontSize: 12, height: 1.35, color: cs.onErrorContainer),
                         ),
-                        if (jumlahLain > 0) ...[
-                          const SizedBox(height: 6),
-                          Text(
-                            '$jumlahLain item masih di "Lain-lain". Pilih kategori yang sesuai bila perlu.',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: cs.onErrorContainer,
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
                 ],
               ),
             ),
+            if (jumlahLain > 0) ...[
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerHighest.withValues(alpha: 0.5),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.category_rounded, size: 18, color: cs.onSurfaceVariant),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$jumlahLain item masih di "Lain-lain". Pilih kategori yang sesuai bila perlu.',
+                        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
           const SizedBox(height: 20),
           Row(
