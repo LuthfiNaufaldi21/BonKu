@@ -108,7 +108,11 @@ class GeminiReceiptScanner implements ReceiptScanner {
         t.contains('not supported') ||
         t.contains('429') ||
         t.contains('quota') ||
-        t.contains('resource_exhausted');
+        t.contains('resource_exhausted') ||
+        t.contains('internal') ||
+        t.contains('500') ||
+        t.contains('503') ||
+        t.contains('overloaded');
   }
 
   String _susunPrompt(List<String> namaKategori, String namaLain) => '''
@@ -248,6 +252,12 @@ Aturan kategori:
       return ScanException(
         'Akses ke layanan pembaca struk ditolak. Coba lagi nanti atau gunakan Input Manual.',
         detail: '$detail\nPetunjuk: periksa pengaturan AI Logic dan App Check di Firebase Console.',
+      );
+    }
+    if (t.contains('internal') || t.contains('500') || t.contains('503') || t.contains('overloaded')) {
+      return ScanException(
+        'Layanan AI sedang gangguan. Coba lagi beberapa saat, isi manual, atau pakai pemindai simulasi.',
+        detail: detail,
       );
     }
     if (t.contains('socket') ||

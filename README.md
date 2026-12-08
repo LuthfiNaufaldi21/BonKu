@@ -78,6 +78,10 @@ Item disimpan di dalam dokumen transaksinya (array `items`) karena selalu dibaca
 | 3. Evaluasi bulanan | Statistik, Monthly Wrapped | Tren pengeluaran antarbulan terlihat |
 | 4. Preferensi | Profil, Edit Profil, Pengaturan | Profil di Firestore; pengingat dan tema tersimpan di perangkat |
 
+## Unduh APK (Release)
+
+Unduh versi rilis Android di [GitHub Releases](https://github.com/LuthfiNaufaldi21/BonKu/releases/latest). Pasang `BonKu-v1.0.0.apk` di HP Android dan izinkan pemasangan dari sumber tidak dikenal bila diminta.
+
 ## Cara menjalankan
 
 **Prasyarat:** Flutter SDK dengan Dart 3.13.3 atau lebih baru, Android Studio atau VS Code, dan HP Android asli (disarankan). Proyek memakai Firebase `bonku-jdteam`; konfigurasinya sudah ada di repo.
