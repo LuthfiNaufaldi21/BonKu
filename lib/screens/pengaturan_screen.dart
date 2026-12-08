@@ -7,11 +7,11 @@ import '../providers/preferensi_provider.dart';
 import '../providers/scan_provider.dart';
 import '../providers/theme_provider.dart';
 import '../providers/transaksi_provider.dart';
+import '../services/pengingat.dart';
 import '../utils/ekspor_csv.dart';
 import '../utils/format.dart';
 import '../utils/ringkasan.dart';
-import '../services/pengingat.dart';
-import 'monthly_wrapped_screen.dart';
+import '../utils/wrapped_jadwal.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/hapus_akun_dialog.dart';
 import 'auth_screen.dart';
@@ -374,24 +374,19 @@ class PengaturanScreen extends StatelessWidget {
                 activeThumbColor: theme.colorScheme.primary,
               ),
             ),
-            _buildSettingItem(
-              theme,
-              icon: Icons.insights_rounded,
-              title: 'Lihat Monthly Wrapped',
-              subtitle: 'Pratinjau bulan terbaru (aslinya hanya muncul di akhir bulan)',
-              onTap: () {
-                final bulan = Ringkasan.bulanTerbaru(trx.items);
-                if (bulan == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Belum ada resi untuk dibuatkan Wrapped.')),
-                  );
-                  return;
-                }
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => MonthlyWrappedScreen(bulan: bulan)),
-                );
-              },
+            ValueListenableBuilder<bool>(
+              valueListenable: WrappedJadwal.paksaTampil,
+              builder: (context, aktif, child) => _buildSettingItem(
+                theme,
+                icon: Icons.insights_rounded,
+                title: 'Simulasikan Wrapped di Beranda',
+                subtitle: 'Tampilkan banner Monthly Wrapped seperti saat akhir bulan',
+                trailing: Switch(
+                  value: aktif,
+                  onChanged: (v) => WrappedJadwal.paksaTampil.value = v,
+                  activeThumbColor: theme.colorScheme.primary,
+                ),
+              ),
             ),
             _buildSettingItem(
               theme,
@@ -666,6 +661,7 @@ class _VersiAplikasiState extends State<_VersiAplikasi> {
     trx.simulasiGagal = false;
     kategori.simulasiGagal = false;
     context.read<ScanProvider>().setPakaiSimulasi(false);
+    WrappedJadwal.paksaTampil.value = false;
     if (perluMuatUlang) {
       trx.muat();
       kategori.muat();
