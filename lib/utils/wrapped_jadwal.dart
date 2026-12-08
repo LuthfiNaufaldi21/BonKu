@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../models/transaksi.dart';
 import 'ringkasan.dart';
 
@@ -6,6 +8,9 @@ class WrappedJadwal {
 
   static const jamBuka = 19;
   static const hariTutup = 5;
+
+  /// Hanya untuk Mode Demo: paksa banner Wrapped tampil di Beranda.
+  static final ValueNotifier<bool> paksaTampil = ValueNotifier(false);
 
   static int hariTerakhir(DateTime bulan) => DateTime(bulan.year, bulan.month + 1, 0).day;
 
@@ -27,4 +32,9 @@ class WrappedJadwal {
     if (bulan == null) return null;
     return Ringkasan.pada(data, bulan).isEmpty ? null : bulan;
   }
+
+  /// Bulan yang ditampilkan di Beranda: sesuai jadwal, atau bulan terbaru
+  /// jika simulasi Mode Demo menyala.
+  static DateTime? bulanTampil(List<Transaksi> data, DateTime sekarang) =>
+      paksaTampil.value ? Ringkasan.bulanTerbaru(data) : bulanSiap(data, sekarang);
 }

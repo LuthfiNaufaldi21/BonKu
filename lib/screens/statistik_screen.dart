@@ -7,8 +7,6 @@ import '../providers/transaksi_provider.dart';
 import '../utils/format.dart';
 import '../utils/helpers.dart';
 import '../utils/ringkasan.dart';
-import '../utils/wrapped_jadwal.dart';
-import '../widgets/banner_wrapped.dart';
 import '../widgets/grafik_bulanan.dart';
 import '../widgets/state_views.dart';
 import '../widgets/transaksi_card.dart';
@@ -22,10 +20,12 @@ class StatistikScreen extends StatefulWidget {
 }
 
 class _StatistikScreenState extends State<StatistikScreen> {
-  DateTime? _dipilih;
-  bool _garis = false;
-  int? _rentang = 6;
+  DateTime? _dipilih; // bulan yang sedang dilihat; null = bulan terbaru
+  bool _garis = false; // false = batang, true = garis
+  int? _rentang = 6; // jumlah bulan terakhir; null = semua
 
+  /// Deret bulan tanpa celah, dari bulan transaksi pertama sampai terakhir.
+  /// Bulan tanpa transaksi tetap muncul (bernilai 0).
   List<DateTime> _deretBulan(List<Transaksi> semua) {
     final ada = Ringkasan.daftarBulan(semua);
     if (ada.isEmpty) return [];
@@ -101,15 +101,10 @@ class _StatistikScreenState extends State<StatistikScreen> {
     );
     final perKategori = Ringkasan.totalPerKategori(dataBulan);
     final terbesar = [...dataBulan]..sort((a, b) => b.total.compareTo(a.total));
-    final bulanWrapped = WrappedJadwal.bulanSiap(semua, DateTime.now());
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
       children: [
-        if (bulanWrapped != null) ...[
-          BannerWrapped(bulan: bulanWrapped),
-          const SizedBox(height: 24),
-        ],
         Text(
           'Grafik Bulanan',
           style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),

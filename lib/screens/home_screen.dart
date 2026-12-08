@@ -37,6 +37,8 @@ class HomeScreen extends StatelessWidget {
       ]);
     }
 
+    // Spinner layar penuh hanya untuk muat pertama; saat tarik-untuk-memuat-ulang
+    // isi lama tetap tampil dan indikator tarik yang berputar.
     if ((trx.status == LoadStatus.initial || trx.status == LoadStatus.loading) &&
         trx.items.isEmpty) {
       return const LoadingView(pesan: 'Memuat ringkasan...');
@@ -66,7 +68,6 @@ class HomeScreen extends StatelessWidget {
     final bulanLalu = DateTime(bulan.year, bulan.month - 1);
     final dataLalu = Ringkasan.pada(trx.items, bulanLalu);
     final totalLalu = dataLalu.isEmpty ? null : Ringkasan.total(dataLalu);
-    final bulanWrapped = WrappedJadwal.bulanSiap(trx.items, DateTime.now());
 
     return RefreshIndicator(
       onRefresh: segarkan,
@@ -84,10 +85,19 @@ class HomeScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   _buildTopCategories(theme, kategori, perKategori, total),
                   const SizedBox(height: 24),
-                  if (bulanWrapped != null) ...[
-                    BannerWrapped(bulan: bulanWrapped),
-                    const SizedBox(height: 32),
-                  ],
+                  // Banner Wrapped hanya muncul di periodenya (akhir bulan sampai
+                  // tanggal 5) atau saat simulasi Mode Demo menyala.
+                  ValueListenableBuilder<bool>(
+                    valueListenable: WrappedJadwal.paksaTampil,
+                    builder: (context, paksa, child) {
+                      final bulanWrapped = WrappedJadwal.bulanTampil(trx.items, DateTime.now());
+                      if (bulanWrapped == null) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 32),
+                        child: BannerWrapped(bulan: bulanWrapped),
+                      );
+                    },
+                  ),
                   _buildRecentReceiptsHeader(theme),
                   const SizedBox(height: 16),
                 ],
